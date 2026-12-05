@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Starter de Tiles Gráficos HTML5/SVG → PNG para Atlas Mobile</title>
+<!--
+  COMO USAR ESTE TEMPLATE:
+  1. Edite ou adicione blocos <div class="tile" data-name="nome_do_slot" style="width:Wpx;height:Hpx;">.
+     Use sempre nomes de marcas e lojas 100% fictícios.
+  2. Capture cada `.tile` como PNG com dimensões exatas usando Playwright/Chromium headless:
+       page.locator('.tile[data-name="..."]').screenshot(path="textures/src_html/....png")
+     OU sirva esta página localmente e clique no botão "Baixar todos os PNGs" (via Canvas/SVG).
+  3. Empacote os PNGs gerados no seu atlas 2048x2048 opaco com bleed_px = 4 e alpha = 255.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px;
+    background: #1b1e24;
+    color: #e8ecf2;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #323846;
+  }
+  h1 { margin: 0; font-size: 18px; font-weight: 700; }
+  .hint { font-size: 13px; color: #9aa6b8; }
+  .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    align-items: flex-start;
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .meta {
+    font: 12px Consolas, monospace;
+    color: #ffd479;
+  }
+  .tile {
+    position: relative;
+    overflow: hidden;
+    flex: none;
+    image-rendering: crisp-edges;
+  }
+  .abs { position: absolute; }
+  .serif { font-family: Georgia, "Times New Roman", serif; }
+  .heavy { font-family: Impact, "Arial Black", sans-serif; }
+  .mono { font-family: Consolas, "Courier New", monospace; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Atlas HTML5/SVG Starter — Tiles Prontos para Recorte Exato</h1>
+    <div class="hint">Cada bloco <code>.tile</code> possui <code>data-name</code> e dimensões em pixels exatas para empacotamento no atlas 2048×2048.</div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- 1. LETREIRO COMERCIAL DE PADARIA / CAFÉ (512x192 px -> ~4.0 x 1.5 m) -->
+  <div class="card">
+    <div class="meta">shop_sign_bakery (512x192)</div>
+    <div class="tile" data-name="shop_sign_bakery" style="width:512px;height:192px;background:linear-gradient(180deg,#2c1d14,#1a110c);">
+      <div class="abs" style="left:8px;top:8px;width:496px;height:176px;border:3px solid #d49b4b;border-radius:6px;"></div>
+      <div class="abs" style="left:24px;top:36px;width:96px;height:96px;border-radius:50%;background:#d49b4b;"></div>
+      <svg class="abs" style="left:36px;top:48px;" width="72" height="72" viewBox="0 0 72 72">
+        <path d="M12 46 C14 24, 58 24, 60 46 Z" fill="#5e3416" stroke="#2c1d14" stroke-width="3"/>
+        <path d="M24 30 L28 42 M36 27 L36 42 M48 30 L44 42" stroke="#f5d7a3" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div class="abs serif" style="left:138px;top:32px;width:352px;color:#fff2d6;font-size:44px;font-style:italic;font-weight:700;letter-spacing:1px;">Padaria Aurora</div>
+      <div class="abs" style="left:140px;top:92px;width:336px;height:2px;background:#d49b4b;"></div>
+      <div class="abs" style="left:140px;top:104px;width:340px;color:#f3c87b;font-size:17px;font-weight:700;letter-spacing:3px;">PÃES ARTESANAIS • CAFÉ • LANCHES</div>
+      <div class="abs mono" style="left:140px;top:138px;color:#c9b8a3;font-size:14px;">ABERTO TODOS OS DIAS • 06h ÀS 21h</div>
+    </div>
+  </div>
+
+  <!-- 2. PORTÃO DE GARAGEM METÁLICO BASCULANTE (256x256 px -> ~2.6 x 2.2 m) -->
+  <div class="card">
+    <div class="meta">gate_metal_ribbed (256x256)</div>
+    <div class="tile" data-name="gate_metal_ribbed" style="width:256px;height:256px;background:#3a424a;">
+      <!-- Frisos horizontais metálicos via SVG -->
+      <svg class="abs" style="left:0;top:0;" width="256" height="256" viewBox="0 0 256 256">
+        <defs>
+          <linearGradient id="metalGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#4e5863"/>
+            <stop offset="50%" stop-color="#3c444d"/>
+            <stop offset="100%" stop-color="#2c323a"/>
+          </linearGradient>
+        </defs>
+        <rect x="0" y="0" width="256" height="256" fill="url(#metalGrad)"/>
+        <!-- Painéis ripados -->
+        <g stroke="#22272e" stroke-width="2">
+          <line x1="8" y1="24" x2="248" y2="24"/><line x1="8" y1="48" x2="248" y2="48"/>
+          <line x1="8" y1="72" x2="248" y2="72"/><line x1="8" y1="96" x2="248" y2="96"/>
+          <line x1="8" y1="120" x2="248" y2="120"/><line x1="8" y1="144" x2="248" y2="144"/>
+          <line x1="8" y1="168" x2="248" y2="168"/><line x1="8" y1="192" x2="248" y2="192"/>
+          <line x1="8" y1="216" x2="248" y2="216"/><line x1="8" y1="240" x2="248" y2="240"/>
+        </g>
+        <!-- Moldura externa e folha social integrada à direita -->
+        <rect x="4" y="4" width="248" height="248" fill="none" stroke="#1e2329" stroke-width="8"/>
+        <rect x="176" y="10" width="70" height="236" fill="none" stroke="#1b2026" stroke-width="4"/>
+        <!-- Puxador da folha social -->
+        <rect x="184" y="114" width="6" height="30" rx="2" fill="#bfc7cf"/>
+        <!-- Sujeira sutil na base -->
+        <rect x="0" y="224" width="256" height="32" fill="#1b1815" fill-opacity="0.28"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- 3. JANELA RESIDENCIAL COM ESQUADRIA E REFLEXO OPACO (256x256 px -> ~1.2 x 1.2 m) -->
+  <div class="card">
+    <div class="meta">window_frame_opaque (256x256)</div>
+    <div class="tile" data-name="window_frame_opaque" style="width:256px;height:256px;background:#263038;">
+      <svg class="abs" style="left:0;top:0;" width="256" height="256" viewBox="0 0 256 256">
+        <rect x="0" y="0" width="256" height="256" fill="#d6d9dd"/>
+        <rect x="12" y="12" width="232" height="232" fill="#21313d"/>
+        <!-- Reflexos diagonais opacos (simula vidro sem alpha blending) -->
+        <polygon points="18,160 110,18 142,18 18,205" fill="#4f6d82" fill-opacity="0.45"/>
+        <polygon points="138,240 238,85 238,118 162,240" fill="#4f6d82" fill-opacity="0.35"/>
+        <!-- Cortina interna sutil -->
+        <rect x="18" y="18" width="46" height="220" fill="#324654" fill-opacity="0.55"/>
+        <rect x="192" y="18" width="46" height="220" fill="#324654" fill-opacity="0.55"/>
+        <!-- Divisória central de alumínio -->
+        <rect x="122" y="10" width="12" height="236" fill="#cfd4d9"/>
+        <rect x="10" y="122" width="236" height="10" fill="#cfd4d9"/>
+        <rect x="10" y="10" width="236" height="236" fill="none" stroke="#b9c0c7" stroke-width="10"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- 4. ADESIVO DE HORÁRIO & PAGAMENTO PARA VITRINE (256x192 px) -->
+  <div class="card">
+    <div class="meta">decal_store_hours (256x192)</div>
+    <div class="tile" data-name="decal_store_hours" style="width:256px;height:192px;background:#1c4e80;">
+      <div class="abs" style="left:8px;top:8px;width:240px;height:176px;border:2px solid #ffffff;border-radius:6px;"></div>
+      <div class="abs heavy" style="left:0;top:16px;width:256px;text-align:center;color:#ffd447;font-size:24px;letter-spacing:1px;">HORÁRIO</div>
+      <div class="abs" style="left:16px;top:52px;width:224px;text-align:center;color:#ffffff;font-size:16px;line-height:22px;font-weight:700;">
+        SEG A SÁB: 08h – 20h<br>DOMINGOS: 08h – 14h
+      </div>
+      <div class="abs" style="left:22px;top:112px;width:212px;height:2px;background:#7cb4e8;"></div>
+      <div class="abs" style="left:16px;top:124px;width:224px;text-align:center;color:#dceeff;font-size:13px;font-weight:700;">ACEITAMOS</div>
+      <div class="abs mono" style="left:16px;top:146px;width:224px;text-align:center;color:#ffd447;font-size:14px;font-weight:700;">PIX • DÉBITO • CRÉDITO</div>
+    </div>
+  </div>
+
+  <!-- 5. PLACA DE ESTACIONAMENTO (256x256 px) -->
+  <div class="card">
+    <div class="meta">sign_parking_customers (256x256)</div>
+    <div class="tile" data-name="sign_parking_customers" style="width:256px;height:256px;background:#f4f6f8;">
+      <div class="abs" style="left:8px;top:8px;width:240px;height:240px;border:6px solid #164f9c;border-radius:12px;"></div>
+      <div class="abs" style="left:78px;top:24px;width:100px;height:100px;border-radius:50%;background:#164f9c;"></div>
+      <div class="abs heavy" style="left:78px;top:33px;width:100px;text-align:center;color:#ffffff;font-size:66px;">E</div>
+      <div class="abs heavy" style="left:16px;top:138px;width:224px;text-align:center;color:#164f9c;font-size:24px;">ESTACIONAMENTO</div>
+      <div class="abs" style="left:16px;top:174px;width:224px;text-align:center;color:#2c3744;font-size:17px;font-weight:700;">EXCLUSIVO CLIENTES</div>
+      <div class="abs" style="left:36px;top:206px;width:184px;height:26px;background:#d92b2b;border-radius:4px;"></div>
+      <div class="abs" style="left:36px;top:210px;width:184px;text-align:center;color:#ffffff;font-size:14px;font-weight:700;">VELOCIDADE MÁX. 10 km/h</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

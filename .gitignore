@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Blender backups e caches
+*.blend1
+*.blend2
+*.blend@
+*.bphys
+
+# Renders temporários e saídas locais de auditoria
+renders/
+exports/
+export/
+*.apk
+*.aab
+*.unitypackage
+
+# Unity (caso teste dentro do mesmo repo)
+Library/
+Temp/
+Obj/
+Build/
+Builds/
+Logs/
+UserSettings/
+*.csproj
+*.sln
+*.slnx
+
+# OS / Editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
