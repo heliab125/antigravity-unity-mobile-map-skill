@@ -1,102 +1,106 @@
+**Language:** [English](README.md) | [Português (BR)](README.pt-BR.md)
+
 # Antigravity Skill: Unity Mobile 3D Map Builder (Blender Python `bpy` → Unity)
 
-Skill open-source para o **Google Antigravity** voltada à criação e edição determinística de **mapas 3D urbanos e naturais leves** no **Blender 4.x (headless)** com exportação pronta para **Unity Mobile (Android de entrada, 45–60 FPS estáveis)**.
+Open-source skill for **Google Antigravity** for the deterministic creation and editing of lightweight urban and natural **3D maps** in headless **Blender 4.x**, with export ready for **Unity Mobile (entry-level Android, stable 45–60 FPS)**.
 
 ---
 
-## O problema que esta Skill resolve
+## The problem this Skill solves
 
-### 1. Fim da "cegueira espacial" de agentes de IA em cenas 3D
-Quem tenta criar ou editar mapas 3D com IA quase sempre esbarra nos mesmos erros:
-- Objetos nascendo no meio do asfalto ou bloqueando calçadas e garagens;
-- Prédios, postes e bancos flutuando no eixo Z ou enterrados no terreno;
-- Postes iluminando a parede da casa e fachadas viradas de costas para a rua;
-- O agente editando o quarteirão ou prédio errado porque chutou coordenadas `X/Y`.
+### 1. Ending AI agents' "spatial blindness" in 3D scenes
+Anyone who tries to create or edit 3D maps with AI almost always runs into the same mistakes:
+- Objects spawning in the middle of the asphalt or blocking sidewalks and garages;
+- Buildings, lampposts and benches floating on the Z axis or buried in the terrain;
+- Lampposts lighting up a house wall and facades facing away from the street;
+- The agent editing the wrong block or building because it guessed `X/Y` coordinates.
 
-Esta Skill impõe um **Protocolo Obrigatório de Precisão Espacial (Regra #0)**: o agente **nunca chuta coordenadas**. Antes de criar ou alterar qualquer malha, ele executa um indexador headless no Blender que gera:
-1. `docs/map_registry.json` — inventário completo de objetos, collections, `bbox_min`/`bbox_max`, centróide e papel espacial (`asphalt`, `sidewalk`, `terrain`, `building`, `prop`).
-2. `renders/debug_grid_map.png` — planta baixa ortográfica aérea com grade métrica X/Y (a cada 10–20 m) e rótulos legíveis sobre a cena real.
+This Skill enforces a **Mandatory Spatial Precision Protocol (Rule #0)**: the agent **never guesses coordinates**. Before creating or changing any mesh, it runs a headless indexer in Blender that generates:
+1. `docs/map_registry.json` — a complete inventory of objects, collections, `bbox_min`/`bbox_max`, centroid and spatial role (`asphalt`, `sidewalk`, `terrain`, `building`, `prop`).
+2. `renders/debug_grid_map.png` — an aerial orthographic top-down plan with a metric X/Y grid (every 10–20 m) and readable labels over the real scene.
 
-A partir daí, todo posicionamento nasce de um **contrato fechado de polígono e frente** (`docs/<area>_zones.json`), é aterrado via **raycast vertical (Z)** na malha real do piso, alinhado matematicamente à via por **produto escalar (`dot >= 0.92`)** e validado por código antes de renderizar o Gate Visual.
+From there, every placement starts from a **closed polygon-and-front contract** (`docs/<area>_zones.json`), is grounded via **vertical raycast (Z)** onto the real floor mesh, aligned mathematically to the road by **dot product (`dot >= 0.92`)** and validated by code before rendering the Visual Gate.
 
-### 2. Performance real em Android de entrada (Unity Mobile)
-Além da precisão espacial, a Skill consolida regras de produção validadas em dispositivos móveis de entrada (2–3 GB de RAM, GPU mobile GLES3):
-- **Teto rígido de materiais/draw calls** com atlas opacos `2048×2048` (`bleed_px = 4`, `alpha = 255`);
-- **Zero Alpha Blending** (vegetação opaca multi-lóbulo, vitrines sem transparência custosa);
-- **3 níveis de LOD obrigatórios** (`_LOD0`, `_LOD1` ~45%, `_LOD2` ~15%) + batching espacial por chunks;
-- **Trava matemática de UV (`MAX_UV_STRETCH <= 1.40`)** via projeção isométrica e painéis modulares;
-- **Oclusão e desgaste gratuitos** via Vertex Color `"Col"` (`BYTE_COLOR` / `CORNER`);
-- **Colisores otimizados na Unity** (sem AABB automático bloqueando estacionamentos ou criando pisos fantasma).
+### 2. Real performance on entry-level Android (Unity Mobile)
+Beyond spatial precision, the Skill consolidates production rules validated on entry-level mobile devices (2–3 GB of RAM, GLES3 mobile GPU):
+- **Hard cap on materials/draw calls** with opaque `2048×2048` atlases (`bleed_px = 4`, `alpha = 255`);
+- **Zero Alpha Blending** (opaque multi-lobe vegetation, shop windows without costly transparency);
+- **3 mandatory LOD levels** (`_LOD0`, `_LOD1` ~45%, `_LOD2` ~15%) + spatial batching by chunks;
+- **Mathematical UV lock (`MAX_UV_STRETCH <= 1.40`)** via isometric projection and modular panels;
+- **Free occlusion and wear** via Vertex Color `"Col"` (`BYTE_COLOR` / `CORNER`);
+- **Optimized colliders in Unity** (no automatic AABB blocking parking lots or creating phantom floors).
 
 ---
 
-## Estrutura do repositório
+## Repository structure
 
 ```text
 .
 ├── README.md
+├── README.pt-BR.md
 ├── LICENSE
 ├── .gitignore
 └── skills/
     └── unity-mobile-3d-map-builder/
-        ├── SKILL.md                                         # Regras principais e fluxo do agente
+        ├── SKILL.md                                         # Main rules and agent flow
+        ├── SKILL.pt-BR.md
         ├── references/
-        │   ├── 01_precisao_espacial_e_coordenadas.md        # Protocolo espacial, Target Lock e eixos Blender ↔ Unity
-        │   ├── 02_malha_deterministica_e_blender_armadilhas.md # Malha sem CDT/booleanos e bug CustomData do Blender 4.x
-        │   ├── 03_atlas_texturas_html_e_uv_stretch.md       # CC0 + HTML5→PNG, OUTSIDE_DIFF=0 e UV stretch <= 1.40
-        │   ├── 04_auditoria_gate_visual_e_unity_mobile.md   # Gate visual, LODGroup, colisores e benchmark ADB
-        │   └── 05_quando_usar_ia_3d_mcp.md                  # IA 3D vs Python puro + ferramentas open-source complementares
+        │   ├── 01_precisao_espacial_e_coordenadas.md        # Spatial protocol, Target Lock and Blender ↔ Unity axes
+        │   ├── 02_malha_deterministica_e_blender_armadilhas.md # Deterministic mesh and the Blender 4.x CustomData bug
+        │   ├── 03_atlas_texturas_html_e_uv_stretch.md       # CC0 + HTML5→PNG, OUTSIDE_DIFF=0 and UV stretch <= 1.40
+        │   ├── 04_auditoria_gate_visual_e_unity_mobile.md   # Visual Gate, LODGroup, colliders and ADB benchmark
+        │   └── 05_quando_usar_ia_3d_mcp.md                  # 3D AI vs pure Python + complementary open-source tools
         └── templates/
-            ├── map_spatial_indexer.py                       # Gera map_registry.json + debug_grid_map.png
-            ├── grounding_and_collision_guard.py             # Raycast Z, invasão de via, BVH overlap, dot >= 0.92, Target Lock
-            ├── mesh_builder_base.py                         # MeshBuilder seguro p/ Blender 4.x (UV + Col + material por nome)
-            ├── uv_and_geo_audit.py                          # Auditoria de MAX_UV_STRETCH, tris, materiais e frestas
-            ├── contact_sheet_renderer.py                    # Pranchas de contato headless com IDs e proxies 1,80 m / carro
-            ├── atlas_html_starter.html                      # Starter de tiles gráficos em HTML5/CSS/SVG → PNG
-            └── unity_lod_importer_template.cs               # Importador Unity C# (LODGroup 3 níveis, Static, colisores JSON)
+            ├── map_spatial_indexer.py                       # Generates map_registry.json + debug_grid_map.png
+            ├── grounding_and_collision_guard.py             # Z raycast, road invasion, BVH overlap, dot >= 0.92, Target Lock
+            ├── mesh_builder_base.py                         # Safe MeshBuilder for Blender 4.x (UV + Col + material by name)
+            ├── uv_and_geo_audit.py                          # MAX_UV_STRETCH, tris, materials and gap audit
+            ├── contact_sheet_renderer.py                    # Headless contact sheets with IDs and 1.80 m / car proxies
+            ├── atlas_html_starter.html                      # HTML5/CSS/SVG graphic tile starter → PNG
+            └── unity_lod_importer_template.cs               # Unity C# importer (3-level LODGroup, Static, JSON colliders)
 ```
 
 ---
 
-## Pré-requisitos (100% gratuitos)
+## Prerequisites (100% free)
 
-- **Blender 4.x LTS** (ex.: 4.2 LTS ou 4.5 LTS) acessível via linha de comando (`blender -b ...`);
-- **Python 3.10+** com `Pillow` e `numpy` (`pip install pillow numpy`) para geração de atlas, grade aérea e pranchas de contato;
-- **Unity** (2022 LTS ou Unity 6, pipeline Built-In 3D ou URP Mobile);
-- **Fontes recomendadas de texturas CC0 gratuitas** (sem risco de licença comercial):
-  - [AmbientCG](https://ambientcg.com/) — asfalto, concreto, tijolo, terra, grama, pedras;
-  - [Poly Haven](https://polyhaven.com/textures) — pisos, fachadas, madeira, telhados e HDRIs de prévia.
+- **Blender 4.x LTS** (e.g. 4.2 LTS or 4.5 LTS) accessible from the command line (`blender -b ...`);
+- **Python 3.10+** with `Pillow` and `numpy` (`pip install pillow numpy`) for atlas generation, aerial grid and contact sheets;
+- **Unity** (2022 LTS or Unity 6, Built-In 3D or URP Mobile pipeline);
+- **Recommended free CC0 texture sources** (no commercial license risk):
+  - [AmbientCG](https://ambientcg.com/) — asphalt, concrete, brick, dirt, grass, stone;
+  - [Poly Haven](https://polyhaven.com/textures) — floors, facades, wood, roofs and preview HDRIs.
 
-### Ferramentas open-source complementares (opcionais)
-Conforme o seu projeto de mapa cresce, vale combinar esta Skill com:
-- **[Graphify](https://pypi.org/project/graphifyy/)** (*altamente recomendado* para projetos com 20+ scripts Python/C#): cria um grafo local do código (100% offline, sem custo de tokens) para o agente encontrar funções e classes rapidamente. *Atenção:* chamadas dinâmicas via `sys.path.insert` com alias não entram no grafo — confirme impacto de mudanças com `grep`.
-- **[Geometry Script](https://github.com/carson-katri/geometry-script)** (*opcional, requer Blender 5.2+*): API Python tipada para construir árvores de Geometry Nodes e Shaders em código. Não é necessária em pipelines Blender 4.x LTS com `bmesh` determinístico, mas é útil em projetos Blender 5.2+ (lembrando de sempre converter/aplicar modificadores para malha estática antes do FBX).
+### Complementary open-source tools (optional)
+As your map project grows, it is worth combining this Skill with:
+- **[Graphify](https://pypi.org/project/graphifyy/)** (*highly recommended* for projects with 20+ Python/C# scripts): builds a local graph of the code (100% offline, no token cost) so the agent finds functions and classes quickly. *Note:* dynamic calls via `sys.path.insert` with aliases do not enter the graph — confirm the impact of changes with `grep`.
+- **[Geometry Script](https://github.com/carson-katri/geometry-script)** (*optional, requires Blender 5.2+*): a typed Python API for building Geometry Node and Shader trees in code. Not needed in Blender 4.x LTS pipelines with deterministic `bmesh`, but useful in Blender 5.2+ projects (remember to always convert/apply modifiers to a static mesh before FBX).
 
-Mais detalhes em [`references/05_quando_usar_ia_3d_mcp.md`](skills/unity-mobile-3d-map-builder/references/05_quando_usar_ia_3d_mcp.md).
+More details in [`references/05_quando_usar_ia_3d_mcp.md`](skills/unity-mobile-3d-map-builder/references/05_quando_usar_ia_3d_mcp.md).
 
 ---
 
-## Como instalar no Google Antigravity
+## How to install in Google Antigravity
 
-O Google Antigravity descobre skills automaticamente tanto no **escopo do projeto** quanto no **escopo global** da sua máquina.
+Google Antigravity discovers skills automatically both in the **project scope** and in the **global scope** of your machine.
 
-### Opção 1 — Escopo do projeto (recomendado para equipes e Git)
-Copie a pasta `skills/unity-mobile-3d-map-builder/` para dentro de `.agents/skills/` na raiz do seu projeto:
+### Option 1 — Project scope (recommended for teams and Git)
+Copy the `skills/unity-mobile-3d-map-builder/` folder into `.agents/skills/` at the root of your project:
 
 ```bash
 mkdir -p .agents/skills
-cp -r caminho/deste-repo/skills/unity-mobile-3d-map-builder .agents/skills/
+cp -r path/to/this-repo/skills/unity-mobile-3d-map-builder .agents/skills/
 ```
 
-No Windows (PowerShell):
+On Windows (PowerShell):
 ```powershell
 New-Item -ItemType Directory -Force -Path ".agents\skills" | Out-Null
-Copy-Item -Recurse "caminho\deste-repo\skills\unity-mobile-3d-map-builder" ".agents\skills\"
+Copy-Item -Recurse "path\to\this-repo\skills\unity-mobile-3d-map-builder" ".agents\skills"
 ```
 
-Estrutura esperada no seu projeto:
+Expected structure in your project:
 ```text
-seu-projeto-mapa/
+your-map-project/
 └── .agents/
     └── skills/
         └── unity-mobile-3d-map-builder/
@@ -105,41 +109,41 @@ seu-projeto-mapa/
             └── templates/
 ```
 
-### Opção 2 — Escopo global (disponível em todos os projetos)
-Copie a pasta `skills/unity-mobile-3d-map-builder/` para `~/.gemini/config/skills/`:
+### Option 2 — Global scope (available in all projects)
+Copy the `skills/unity-mobile-3d-map-builder/` folder to `~/.gemini/config/skills/`:
 
 - **Linux / macOS:** `~/.gemini/config/skills/unity-mobile-3d-map-builder/`
 - **Windows:** `%USERPROFILE%\.gemini\config\skills\unity-mobile-3d-map-builder\`
 
-> O Antigravity aplica carregamento progressivo (*progressive disclosure*): ele lê o cabeçalho da Skill automaticamente e carrega os templates e arquivos de `references/` sob demanda conforme o seu pedido.
+> Antigravity applies progressive disclosure: it reads the Skill header automatically and loads the templates and `references/` files on demand as you ask for them.
 
 ---
 
-## Fluxo rápido (5 passos)
+## Quick flow (5 steps)
 
 ```text
-1. INDEXAR       → map_spatial_indexer.py gera docs/map_registry.json + renders/debug_grid_map.png
-2. CONFIRMAR     → Inspecionar a planta com grade X/Y e gravar docs/<area>_zones.json (Target Lock)
-3. CONSTRUIR     → Gerar malha determinística (mesh_builder_base.py) relativa ao polígono + raycast Z
-4. AUDITAR       → grounding_and_collision_guard.py + uv_and_geo_audit.py (0 invasões, stretch <= 1.40)
-5. GATE VISUAL   → contact_sheet_renderer.py (prancha com IDs + proxies 1,80 m e carro) → exportar Unity
+1. INDEX       → map_spatial_indexer.py generates docs/map_registry.json + renders/debug_grid_map.png
+2. CONFIRM     → Inspect the plan with the X/Y grid and record docs/<area>_zones.json (Target Lock)
+3. BUILD       → Generate deterministic mesh (mesh_builder_base.py) relative to the polygon + Z raycast
+4. AUDIT       → grounding_and_collision_guard.py + uv_and_geo_audit.py (0 invasions, stretch <= 1.40)
+5. VISUAL GATE → contact_sheet_renderer.py (sheet with IDs + 1.80 m human and compact car proxies) → export to Unity
 ```
 
 ---
 
-## 3 prompts prontos para usar no Antigravity
+## 3 ready-to-use prompts for Antigravity
 
-### Prompt 1 — Indexar um mapa já existente antes de editar (sem errar coordenadas)
-> Use a skill `unity-mobile-3d-map-builder`. Rode o `map_spatial_indexer.py` no arquivo `blend/city_map.blend` para gerar `docs/map_registry.json` e `renders/debug_grid_map.png`. Abra a imagem da grade aérea, liste todos os quarteirões e prédios existentes com suas coordenadas aproximadas e aguarde eu confirmar qual bloco vamos editar antes de modificar qualquer malha.
+### Prompt 1 — Index an existing map before editing (without getting coordinates wrong)
+> Use the `unity-mobile-3d-map-builder` skill. Run `map_spatial_indexer.py` on the `blend/city_map.blend` file to generate `docs/map_registry.json` and `renders/debug_grid_map.png`. Open the aerial grid image, list all existing blocks and buildings with their approximate coordinates, and wait for me to confirm which block we will edit before modifying any mesh.
 
-### Prompt 2 — Criar um novo quarteirão/lote do zero no local exato
-> Use a skill `unity-mobile-3d-map-builder`. Com base em `docs/map_registry.json` e `renders/debug_grid_map.png`, crie o contrato fechado `docs/block_a1_zones.json` para o terreno vazio do quarteirão `Block_A1` (com polígono exato, `front_edge` e `front_dir` apontando para a avenida principal, e lista de objetos intocáveis). Em seguida, construa um pequeno centro comercial modular (LOD0/LOD1/LOD2, atlas opaco 2048², `MAX_UV_STRETCH <= 1.40`, Vertex Color `Col`), rode `grounding_and_collision_guard.py` e `uv_and_geo_audit.py` e gere a prancha de contato com proxy humano de 1,80 m e carro compacto para minha aprovação.
+### Prompt 2 — Create a new block/lot from scratch in the exact location
+> Use the `unity-mobile-3d-map-builder` skill. Based on `docs/map_registry.json` and `renders/debug_grid_map.png`, create the closed contract `docs/block_a1_zones.json` for the empty lot in block `Block_A1` (with the exact polygon, `front_edge` and `front_dir` pointing at the main avenue, and a list of untouchable objects). Then build a small modular shopping center (LOD0/LOD1/LOD2, opaque 2048² atlas, `MAX_UV_STRETCH <= 1.40`, Vertex Color `Col`), run `grounding_and_collision_guard.py` and `uv_and_geo_audit.py`, and generate the contact sheet with a 1.80 m human proxy and a compact car for my approval.
 
-### Prompt 3 — Redistribuir postes e mobiliário urbano sem nenhum virado para a casa ou no asfalto
-> Use a skill `unity-mobile-3d-map-builder`. Audite o mapa `blend/city_map.blend` e redistribua postes de iluminação, lixeiras, bancos e árvores ao longo das calçadas da avenida principal. Exija matematicamente via `grounding_and_collision_guard.py`: `PROPS_ON_ASPHALT == 0`, `OVERLAPS_WITH_BUILDINGS == 0`, `GROUNDING_FLOAT <= 0.02 m`, desobstrução de faixas de pedestre/entradas de garagem e orientação com `dot(world_front_or_arm, v_to_road) >= 0.92`. Gere os 3 níveis de LOD em chunks e o JSON de BoxColliders para o importador Unity.
+### Prompt 3 — Redistribute lampposts and street furniture without any facing a house or standing on the asphalt
+> Use the `unity-mobile-3d-map-builder` skill. Audit the `blend/city_map.blend` map and redistribute lampposts, trash bins, benches and trees along the sidewalks of the main avenue. Enforce mathematically via `grounding_and_collision_guard.py`: `PROPS_ON_ASPHALT == 0`, `OVERLAPS_WITH_BUILDINGS == 0`, `GROUNDING_FLOAT <= 0.02 m`, clear crosswalks/garage entrances, and orientation with `dot(world_front_or_arm, v_to_road) >= 0.92`. Generate the 3 LOD levels in chunks and the BoxCollider JSON for the Unity importer.
 
 ---
 
-## Licença
+## License
 
-Distribuído sob licença [MIT](LICENSE). Livre para usar, adaptar e contribuir.
+Distributed under the [MIT](LICENSE) license. Free to use, adapt and contribute.

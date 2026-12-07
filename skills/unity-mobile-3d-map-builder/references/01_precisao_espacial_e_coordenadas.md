@@ -1,22 +1,24 @@
-# 01 — Precisão Espacial, Ancoragem de Coordenadas e Eixos Blender ↔ Unity
+**Language:** [English](01_precisao_espacial_e_coordenadas.md) | [Português (BR)](01_precisao_espacial_e_coordenadas.pt-BR.md)
 
-A principal causa de falhas em projetos de mapas 3D conduzidos por IA é a **cegueira espacial**: sem uma âncora numérica e visual verificada, o agente estima coordenadas `X/Y`, ignora desníveis em `Z`, vira props de costas para a pista ou modifica o quarteirão errado.
+# 01 — Spatial Precision, Coordinate Anchoring and Blender ↔ Unity Axes
 
-Este documento detalha o protocolo completo para zerar 100% desses bugs antes da exportação.
+The main cause of failures in AI-driven 3D map projects is **spatial blindness**: without a verified numeric and visual anchor, the agent estimates `X/Y` coordinates, ignores height differences in `Z`, turns props away from the road, or modifies the wrong block.
+
+This document details the complete protocol to eliminate 100% of these bugs before export.
 
 ---
 
-## 1. Índice Espacial (`docs/map_registry.json`)
+## 1. Spatial Index (`docs/map_registry.json`)
 
-Antes de criar ou editar qualquer coisa, execute `templates/map_spatial_indexer.py` em Blender headless. Ele percorre todos os objetos `MESH` da cena, calcula a caixa envolvente em **espaço de mundo** (`matrix_world @ v.co`) e classifica cada objeto por papel espacial:
+Before creating or editing anything, run `templates/map_spatial_indexer.py` in headless Blender. It walks every `MESH` object in the scene, computes the bounding box in **world space** (`matrix_world @ v.co`) and classifies each object by spatial role:
 
-- `asphalt`: pistas, cruzamentos, faixas de rolamento, rotatórias;
-- `sidewalk`: calçadas, meios-fios, canteiros centrais;
-- `terrain`: pisos internos de quarteirões, encostas, parques, estacionamentos;
-- `building`: prédios, casas, galpões, muros estruturais;
-- `prop`: postes, árvores, arbustos, bancos, lixeiras, abrigos, placas.
+- `asphalt`: roads, intersections, driving lanes, roundabouts;
+- `sidewalk`: sidewalks, curbs, central medians;
+- `terrain`: block interiors, slopes, parks, parking lots;
+- `building`: buildings, houses, warehouses, structural walls;
+- `prop`: lampposts, trees, bushes, benches, trash bins, shelters, signs.
 
-Exemplo de entrada no `docs/map_registry.json`:
+Example entry in `docs/map_registry.json`:
 
 ```json
 {
@@ -32,24 +34,24 @@ Exemplo de entrada no `docs/map_registry.json`:
 }
 ```
 
-> **Regra prática:** nunca use `obj.location` como centro do objeto. Em mapas montados ou mesclados por chunk, a origem `(0, 0, 0)` pode estar longe da geometria. Use sempre os vértices transformados por `obj.matrix_world`.
+> **Rule of thumb:** never use `obj.location` as the object's center. In maps assembled or merged by chunk, the origin `(0, 0, 0)` may be far from the geometry. Always use the vertices transformed by `obj.matrix_world`.
 
 ---
 
-## 2. Planta Baixa Ortográfica com Grade X/Y (`renders/debug_grid_map.png`)
+## 2. Orthographic Top-Down Plan with X/Y Grid (`renders/debug_grid_map.png`)
 
-O mesmo script posiciona uma câmera ortográfica (`ORTHO`) apontada verticalmente para baixo (`-Z`), renderiza o mapa inteiro (ou uma sub-região) e desenha via Pillow:
-- **Grade métrica X/Y** a cada `10 m` ou `20 m` com coordenadas legíveis nas bordas;
-- **Contornos coloridos por papel** (asfalto, calçada, prédios, terrenos);
-- **Rótulos legíveis** com o nome de cada quarteirão/edificação principal no seu centróide.
+The same script positions an orthographic camera (`ORTHO`) pointing straight down (`-Z`), renders the whole map (or a sub-region) and draws via Pillow:
+- **Metric X/Y grid** every `10 m` or `20 m` with readable coordinates on the edges;
+- **Colored outlines by role** (asphalt, sidewalk, buildings, terrain);
+- **Readable labels** with the name of each main block/building at its centroid.
 
-Por que isso muda tudo: o modelo de visão do agente deixa de "imaginar" o mapa e passa a **enxergar exatamente** onde termina o asfalto, onde começa a calçada e qual quarteirão corresponde a cada nome no `map_registry.json`.
+Why this changes everything: the agent's vision model stops "imagining" the map and starts **seeing exactly** where the asphalt ends, where the sidewalk begins, and which block corresponds to each name in `map_registry.json`.
 
 ---
 
-## 3. Contrato Fechado de Zona (`docs/<area>_zones.json`) e Target Lock
+## 3. Closed Zone Contract (`docs/<area>_zones.json`) and Target Lock
 
-Depois de cruzar `map_registry.json` + `debug_grid_map.png`, grave um arquivo de contrato antes de escrever código de geometria:
+After cross-checking `map_registry.json` + `debug_grid_map.png`, record a contract file before writing geometry code:
 
 ```json
 {
@@ -84,82 +86,82 @@ Depois de cruzar `map_registry.json` + `debug_grid_map.png`, grave um arquivo de
 }
 ```
 
-### Target Lock (trava anti-edição acidental)
-- Capture um snapshot (nome + quantidade de vértices/faces + `bbox`) dos objetos fora de `target_objects` antes de rodar o build/montagem.
-- Valide no final via `verify_target_lock()` (`OUT_OF_TARGET_SCOPE == 0`).
-- Se um recorte pontual for necessário em um objeto compartilhado (ex.: rebaixar meio-fio de entrada de garagem), aplique esse recorte **apenas em memória no script de montagem (`build_map.py`)**, nunca sobrescrevendo o `.blend` compartilhado de ruas no disco.
+### Target Lock (anti-accidental-edit lock)
+- Capture a snapshot (name + vertex/face count + `bbox`) of the objects outside `target_objects` before running the build/assembly.
+- Validate at the end via `verify_target_lock()` (`OUT_OF_TARGET_SCOPE == 0`).
+- If a one-off cut is needed in a shared object (e.g. lowering a garage-entry curb), apply that cut **only in memory in the assembly script (`build_map.py`)**, never overwriting the shared street `.blend` on disk.
 
 ---
 
-## 4. Aterramento Real (Raycast Vertical no Eixo Z)
+## 4. Real Grounding (Vertical Raycast on the Z Axis)
 
-Assumir `z = 0.0` ou `z = 0.15` de cabeça falha assim que há rampas, lombadas, encostas ou lotes com degrau.
+Assuming `z = 0.0` or `z = 0.15` off the top of your head fails as soon as there are ramps, speed bumps, slopes or stepped lots.
 
-### Procedimento obrigatório
-1. Construa uma `BVHTree` combinada das malhas caminháveis (`sidewalk`, `terrain`, `ground`) em espaço de mundo.
-2. Para cada ponto `(x, y)`, dispare um raio de `(x, y, z_top)` na direção `(0, 0, -1)`.
-3. Em pisos inclinados, consulte também 4 pontos ao redor da base (`±0.14 m`) e use o menor `z` estável para que nenhum canto da base flutue.
-4. Tolerâncias:
-   - **Props e mobiliário**: `abs(z_base - z_surface) <= 0.02 m` (`GROUNDING_FLOAT <= 0.02`).
-   - **Muros, arrimos e cercas em calçada**: desça uma **saia enterrada de `-0.03 m` a `-0.10 m`** abaixo do nível da calçada para eliminar frestas milimétricas (`WALL_BASE_GAP == 0`).
-   - **Ladeiras, escadarias e patamares em encostas**: use saia enterrada de **`-0.60 m` a `-1.00 m`** abaixo da superfície do terreno.
-   - **Marcações pintadas no chão** (faixas, vagas, linhas): eleve **`+0.01 m`** acima do piso para evitar *z-fighting* na GPU mobile.
+### Mandatory procedure
+1. Build a combined `BVHTree` of the walkable meshes (`sidewalk`, `terrain`, `ground`) in world space.
+2. For each point `(x, y)`, fire a ray from `(x, y, z_top)` in the direction `(0, 0, -1)`.
+3. On sloped floors, also sample 4 points around the base (`±0.14 m`) and use the lowest stable `z` so no base corner floats.
+4. Tolerances:
+   - **Props and street furniture**: `abs(z_base - z_surface) <= 0.02 m` (`GROUNDING_FLOAT <= 0.02`).
+   - **Walls, retaining walls and fences on sidewalks**: drop a **buried skirt of `-0.03 m` to `-0.10 m`** below sidewalk level to eliminate millimeter gaps (`WALL_BASE_GAP == 0`).
+   - **Hillsides, staircases and landings on slopes**: use a buried skirt of **`-0.60 m` to `-1.00 m`** below the terrain surface.
+   - **Painted ground markings** (crosswalks, parking spots, lines): raise **`+0.01 m`** above the floor to avoid *z-fighting* on mobile GPUs.
 
 ---
 
-## 5. Orientação Matemática de Fachadas e Props (`dot >= 0.92`)
+## 5. Mathematical Orientation of Facades and Props (`dot >= 0.92`)
 
-Nunca gire um poste ou fachada "no olho" (`rot_z = 1.57`). Diferentes assets de catálogo podem ter o braço da luminária ou a frente do banco apontando em `+X`, `-Y` ou `+Y` no espaço local.
+Never rotate a lamppost or facade "by eye" (`rot_z = 1.57`). Different catalog assets may have the lamp arm or the bench front pointing at `+X`, `-Y` or `+Y` in local space.
 
-### Fórmula exata
-1. Registre para cada asset do catálogo seu vetor unitário 2D local `local_front_dir` (ou `local_arm_dir` para postes).
-2. Calcule o vetor unitário 2D `v_to_road` saindo do ponto do prop perpendicularmente em direção ao eixo da pista mais próxima.
-3. Resolva o ângulo `rot_z`:
+### Exact formula
+1. For each catalog asset, record its local 2D unit vector `local_front_dir` (or `local_arm_dir` for lampposts).
+2. Compute the 2D unit vector `v_to_road` leaving the prop point perpendicularly toward the nearest road axis.
+3. Solve the angle `rot_z`:
    ```python
    rot_z = math.atan2(v_to_road[1], v_to_road[0]) - math.atan2(local_front[1], local_front[0])
    ```
-4. Na auditoria independente, rotacione `local_front` por `rot_z` e exija:
+4. In the independent audit, rotate `local_front` by `rot_z` and require:
    ```python
    world_dir = (cos(rz)*lx - sin(rz)*ly, sin(rz)*lx + cos(rz)*ly)
-   assert world_dir[0]*vx + world_dir[1]*vy >= 0.92  # desvio máximo ~23°
+   assert world_dir[0]*vx + world_dir[1]*vy >= 0.92  # maximum deviation ~23°
    ```
 
-Resultado garantido: `POLES_FACING_WRONG_WAY == 0` e `DIRECTIONAL_PROPS_WRONG_WAY == 0`.
+Guaranteed result: `POLES_FACING_WRONG_WAY == 0` and `DIRECTIONAL_PROPS_WRONG_WAY == 0`.
 
 ---
 
-## 6. Zonas de Exclusão (Asfalto, Faixas, Garagens e Vizinhos)
+## 6. Exclusion Zones (Asphalt, Crosswalks, Garages and Neighbors)
 
-Antes de aceitar a posição de qualquer prop ou construção, o guarda verifica quatro barreiras:
-1. **Asfalto**: raycast na `BVHTree` de `asphalt` deve retornar `None` (`PROPS_ON_ASPHALT == 0`).
-2. **Prédios/obstáculos**: `obstacles_bvh.find_nearest_range((x, y, z + 0.45), radius)` não pode colidir com paredes/fachadas (`OVERLAPS_WITH_BUILDINGS == 0`).
-3. **Faixas de pedestre e esquinas**: mantenha folga mínima de `2.0 m` das faixas de pedestre e `4.0 m` das esquinas para não obstruir curvas de veículos.
-4. **Bocas de garagem / entradas de estacionamento (`driveway_clearance`)**: nenhum poste, lixeira, abrigo ou balizador pode invadir o corredor livre da entrada de veículos (largura da guia rebaixada + `0.5 m` de folga lateral).
+Before accepting any prop or construction position, the guard checks four barriers:
+1. **Asphalt**: raycast on the `asphalt` `BVHTree` must return `None` (`PROPS_ON_ASPHALT == 0`).
+2. **Buildings/obstacles**: `obstacles_bvh.find_nearest_range((x, y, z + 0.45), radius)` must not collide with walls/facades (`OVERLAPS_WITH_BUILDINGS == 0`).
+3. **Crosswalks and corners**: keep a minimum clearance of `2.0 m` from crosswalks and `4.0 m` from corners so vehicle turns are not obstructed.
+4. **Garage mouths / parking entrances (`driveway_clearance`)**: no lamppost, trash bin, shelter or bollard may invade the free corridor of the vehicle entrance (lowered-curb width + `0.5 m` of side clearance).
 
 ---
 
-## 7. Padrões de Escala Urbana (1 BU = 1 m)
+## 7. Urban Scale Standards (1 BU = 1 m)
 
-Manter medidas reais consistentes evita cidades que parecem "de brinquedo" ou "gigantescas" na câmera do jogador:
+Keeping consistent real-world measurements avoids cities that look "toy-like" or "gigantic" on the player camera:
 
-| Elemento | Medida padrão recomendada |
+| Element | Recommended standard measurement |
 |---|---|
-| Sistema de unidades | `1 BU = 1 metro`, `+Z` cima, `-Y` frente |
-| Faixa de rolamento | `3,30 m` (rua local 2 faixas: `6,60–7,00 m`; avenida 2×2 + canteiro: `14,0 m`) |
-| Calçada | `2,50–3,00 m` de largura; meio-fio `0,15 m` de altura |
-| Pé-direito residencial | `2,80–3,00 m` por pavimento |
-| Porta de pedestre | `0,80 × 2,10 m` |
-| Portão de garagem | `2,60 × 2,20 m` |
-| Vaga de estacionamento | `2,50 × 5,00 m` |
-| Poste urbano | `9,0–11,0 m` de altura; espaçamento `30–35 m` |
-| Proxy humano (Gate Visual) | `1,80 m` de altura (`0,77 × 0,41 m` de ombros) |
-| Proxy carro compacto / picape | Compacto `4,40 × 1,85 × 1,50 m`; Picape `5,33 × 2,15 × 1,85 m` |
+| Unit system | `1 BU = 1 meter`, `+Z` up, `-Y` forward |
+| Driving lane | `3.30 m` (local 2-lane street: `6.60–7.00 m`; 2×2 avenue + median: `14.0 m`) |
+| Sidewalk | `2.50–3.00 m` wide; curb `0.15 m` high |
+| Residential ceiling height | `2.80–3.00 m` per floor |
+| Pedestrian door | `0.80 × 2.10 m` |
+| Garage gate | `2.60 × 2.20 m` |
+| Parking spot | `2.50 × 5.00 m` |
+| Urban lamppost | `9.0–11.0 m` high; spacing `30–35 m` |
+| Human proxy (Visual Gate) | `1.80 m` high (`0.77 × 0.41 m` shoulders) |
+| Compact car / pickup proxy | Compact `4.40 × 1.85 × 1.50 m`; Pickup `5.33 × 2.15 × 1.85 m` |
 
 ---
 
-## 8. Conversão Exata de Eixos: Blender (Z-up) ↔ Unity (Y-up)
+## 8. Exact Axis Conversion: Blender (Z-up) ↔ Unity (Y-up)
 
-Ao exportar FBX do Blender com a configuração padrão recomendada para Unity:
+When exporting FBX from Blender with the recommended default settings for Unity:
 
 ```python
 bpy.ops.export_scene.fbx(
@@ -179,22 +181,22 @@ bpy.ops.export_scene.fbx(
 )
 ```
 
-A tabela de conversão exata entre coordenadas de mundo no Blender e na Unity é:
+The exact conversion table between world coordinates in Blender and in Unity is:
 
-| Grandeza | Blender (Right-Handed, Z-up) | Unity (Left-Handed, Y-up) |
+| Quantity | Blender (Right-Handed, Z-up) | Unity (Left-Handed, Y-up) |
 |---|---|---|
-| **Posição / Ponto** | `(bx, by, bz)` | `(-bx, bz, -by)` |
-| **Tamanho de BoxCollider** | `(sx, sy, sz)` | `(abs(sx), abs(sz), abs(sy))` |
-| **Centro de AABB `[bx0..bx1, by0..by1, bz0..bz1]`** | `(cx, cy, cz)` | `(-0.5*(bx0+bx1), 0.5*(bz0+bz1), -0.5*(by0+by1))` |
-| **Vetor horizontal de frente / eixo Y local** | `(fx, fy, 0)` | `(-fx, 0, -fy)` → `Quaternion.LookRotation(fwd, Vector3.up)` |
-| **Eixo vertical (altura)** | `+Z` | `+Y` |
+| **Position / Point** | `(bx, by, bz)` | `(-bx, bz, -by)` |
+| **BoxCollider size** | `(sx, sy, sz)` | `(abs(sx), abs(sz), abs(sy))` |
+| **AABB center `[bx0..bx1, by0..by1, bz0..bz1]`** | `(cx, cy, cz)` | `(-0.5*(bx0+bx1), 0.5*(bz0+bz1), -0.5*(by0+by1))` |
+| **Front horizontal vector / local Y axis** | `(fx, fy, 0)` | `(-fx, 0, -fy)` → `Quaternion.LookRotation(fwd, Vector3.up)` |
+| **Vertical axis (height)** | `+Z` | `+Y` |
 
-### Calibração por Âncora (anti-deriva)
-Ao importar `BoxCollider`s a partir de um JSON gerado no Blender, inclua sempre um objeto de referência (`anchor`) com seus `blender_bounds_min` e `blender_bounds_max`. Na Unity, calcule:
+### Anchor Calibration (anti-drift)
+When importing `BoxCollider`s from a JSON generated in Blender, always include a reference object (`anchor`) with its `blender_bounds_min` and `blender_bounds_max`. In Unity, compute:
 
 ```csharp
 Vector3 expected = new Vector3(-0.5f * (bmin[0] + bmax[0]), 0.5f * (bmin[2] + bmax[2]), -0.5f * (bmin[1] + bmax[1]));
 Vector3 anchorOffset = anchorRenderer.bounds.center - expected;
 ```
 
-Somar `anchorOffset` a cada colisor garante precisão milimétrica mesmo se o `MapRoot` for transladado na cena da Unity.
+Adding `anchorOffset` to every collider guarantees millimeter precision even if the `MapRoot` is moved in the Unity scene.

@@ -1,120 +1,122 @@
+**Language:** [English](SKILL.md) | [Português (BR)](SKILL.pt-BR.md)
+
 ---
 name: unity-mobile-3d-map-builder
 description: >-
-  Use esta skill sempre que o usuário pedir para criar, editar, expandir,
-  otimizar ou auditar mapas 3D urbanos ou naturais no Blender Python (bpy)
-  com destino à Unity Mobile (Android de entrada). Impõe precisão espacial
-  obrigatória (indexação de cena, grade aérea X/Y, contrato de polígono/frente,
-  raycast vertical Z, orientação por produto escalar dot >= 0.92, Target Lock e
-  guarda de colisão) além de arquitetura mobile determinística (atlas opacos
-  2048x2048, 3 LODs, MAX_UV_STRETCH <= 1.40, Vertex Color Col e Gate Visual).
+  Use this skill whenever the user asks to create, edit, expand,
+  optimize or audit urban or natural 3D maps in Blender Python (bpy)
+  for Unity Mobile (entry-level Android). Enforces mandatory spatial
+  precision (scene indexing, aerial X/Y grid, polygon/front contract,
+  vertical Z raycast, dot-product orientation dot >= 0.92, Target Lock and
+  collision guard) plus deterministic mobile architecture (opaque
+  2048x2048 atlases, 3 LODs, MAX_UV_STRETCH <= 1.40, Vertex Color Col and Visual Gate).
 ---
 
 # Unity Mobile 3D Map Builder (Blender Python `bpy` → Unity)
 
-Esta skill elimina a **cegueira espacial** em pipelines 3D com IA e garante mapas determinísticos, auditáveis e capazes de rodar a **45–60 FPS em dispositivos Android de entrada**.
+This skill eliminates **spatial blindness** in AI-driven 3D pipelines and guarantees deterministic, auditable maps that run at **45–60 FPS on entry-level Android devices**.
 
-## Regra #0 — Nunca Chute Coordenadas
+## Rule #0 — Never Guess Coordinates
 
-> **PROIBIDO** inventar coordenadas `(x, y, z)`, editar um objeto por suposição de nome ou posicionar props sem raycast real na malha do mapa.
+> **FORBIDDEN** to invent `(x, y, z)` coordinates, edit an object based on a guessed name, or place props without a real raycast on the map mesh.
 
-Todo trabalho de criação ou edição segue obrigatoriamente o fluxo fechado de 5 etapas:
+All creation or editing work must follow the closed 5-step flow:
 
 ```text
-1. INDEXAR  →  2. CONFIRMAR ALVO  →  3. CONSTRUIR  →  4. AUDITAR  →  5. GATE VISUAL
+1. INDEX  →  2. CONFIRM TARGET  →  3. BUILD  →  4. AUDIT  →  5. VISUAL GATE
 ```
 
-### Etapa 1 — Indexar a cena antes de tocar em qualquer malha
-Execute [map_spatial_indexer.py](./templates/map_spatial_indexer.py) em Blender headless sobre o `.blend` atual:
+### Step 1 — Index the scene before touching any mesh
+Run [map_spatial_indexer.py](./templates/map_spatial_indexer.py) in headless Blender over the current `.blend`:
 
 ```bash
 blender -b blend/city_map.blend --python templates/map_spatial_indexer.py -- --out-dir docs/ --render-out renders/debug_grid_map.png --grid-step 20
 ```
 
-Saídas obrigatórias:
-- `docs/map_registry.json`: inventário completo de objetos `MESH`, collections, `bbox_min`, `bbox_max`, centróide, contagem de triângulos e papel espacial (`asphalt`, `sidewalk`, `terrain`, `building`, `prop`).
-- `renders/debug_grid_map.png`: planta baixa ortográfica aérea com grade métrica `X/Y` a cada 10–20 m e rótulos legíveis dos quarteirões/objetos.
+Mandatory outputs:
+- `docs/map_registry.json`: complete inventory of `MESH` objects, collections, `bbox_min`, `bbox_max`, centroid, triangle count and spatial role (`asphalt`, `sidewalk`, `terrain`, `building`, `prop`).
+- `renders/debug_grid_map.png`: aerial orthographic top-down plan with a metric `X/Y` grid every 10–20 m and readable labels for blocks/objects.
 
-### Etapa 2 — Confirmar Alvo e travar escopo (Contrato de Zona + Target Lock)
-1. **Inspecione visualmente** `renders/debug_grid_map.png` em conjunto com `docs/map_registry.json`.
-2. Grave um contrato fechado em `docs/<area>_zones.json` contendo:
-   - `polygon_xy`: polígono exato (CCW) do lote/terreno em metros;
-   - `front_edge`: par de vértices da testada voltada para a rua principal;
-   - `front_dir`: vetor unitário 2D apontando do lote para a pista;
-   - `target_objects`: lista explícita de objetos que este ciclo tem permissão para criar/modificar (**Target Lock**);
-   - `untouchable_objects`: lista explícita de áreas finalizadas/intocáveis.
-3. Em caso de ambiguidade sobre qual quarteirão ou prédio editar, **pergunte ao usuário mostrando os IDs da grade aérea antes de gerar código**.
+### Step 2 — Confirm Target and lock scope (Zone Contract + Target Lock)
+1. **Visually inspect** `renders/debug_grid_map.png` together with `docs/map_registry.json`.
+2. Record a closed contract in `docs/<area>_zones.json` containing:
+   - `polygon_xy`: exact polygon (CCW) of the lot/terrain in meters;
+   - `front_edge`: pair of vertices of the frontage facing the main street;
+   - `front_dir`: 2D unit vector pointing from the lot toward the road;
+   - `target_objects`: explicit list of objects this cycle is allowed to create/modify (**Target Lock**);
+   - `untouchable_objects`: explicit list of finished/untouchable areas.
+3. If there is any ambiguity about which block or building to edit, **ask the user, showing the aerial grid IDs, before generating code**.
 
-### Etapa 3 — Construir de forma modular e relativa ao contrato
-- **Coordenadas relativas**: derive todas as posições de prédios, muros, entradas e props a partir de `polygon_xy`, `front_edge` e `front_dir` — nunca números soltos "de cabeça".
-- **Aterramento real (eixo Z)**: consulte a altura da malha real do piso/terreno via `raycast_ground_z()` de [grounding_and_collision_guard.py](./templates/grounding_and_collision_guard.py).
-  - Objetos soltos (props, postes, bancos): `GROUNDING_FLOAT <= 0.02 m`.
-  - Muros, arrimos, patamares e fundações em encostas: **saia enterrada de `-0.03 m` a `-0.60 m`** (ou `-1.0 m` em patamares de morro) abaixo do terreno para zero fresta.
-- **Orientação matemática de fachadas e props**: use `align_rotation_to_road()` verificando `dot(world_front_or_arm, v_to_road) >= 0.92`. Isso garante zero poste iluminando casa e zero fachada de costas para a rua.
-- **Malha determinística e segura para Blender 4.x**: use [mesh_builder_base.py](./templates/mesh_builder_base.py) (UV isométrica, Vertex Color `"Col"`, criação de todas as camadas de loop antes de `foreach_set` e atribuição de materiais sempre pelo **nome**).
-- **Modularidade por arquivo**: crie 1 `.blend` por área/bloco (`blend/<area>_module.blend`) + script de montagem central (`build_map.py`) que anexa módulos e recorta geometria antiga em memória sem corromper `.blend` compartilhados.
+### Step 3 — Build modularly and relative to the contract
+- **Relative coordinates**: derive all building, wall, entrance and prop positions from `polygon_xy`, `front_edge` and `front_dir` — never loose numbers "off the top of your head".
+- **Real grounding (Z axis)**: query the height of the real floor/terrain mesh via `raycast_ground_z()` from [grounding_and_collision_guard.py](./templates/grounding_and_collision_guard.py).
+  - Loose objects (props, lampposts, benches): `GROUNDING_FLOAT <= 0.02 m`.
+  - Walls, retaining walls, landings and foundations on slopes: **buried skirt from `-0.03 m` to `-0.60 m`** (or `-1.0 m` on hillside landings) below the terrain for zero gap.
+- **Mathematical orientation of facades and props**: use `align_rotation_to_road()` checking `dot(world_front_or_arm, v_to_road) >= 0.92`. This guarantees zero lampposts lighting a house and zero facades facing away from the street.
+- **Deterministic, Blender 4.x-safe mesh**: use [mesh_builder_base.py](./templates/mesh_builder_base.py) (isometric UV, Vertex Color `"Col"`, creating all loop layers before `foreach_set`, and assigning materials always by **name**).
+- **Modularity per file**: create 1 `.blend` per area/block (`blend/<area>_module.blend`) + a central assembly script (`build_map.py`) that appends modules and cuts old geometry in memory without corrupting shared `.blend` files.
 
-### Etapa 4 — Auditar matematicamente antes de renderizar
-Execute os guardas de código (bloqueadores — qualquer falha impede avançar):
+### Step 4 — Audit mathematically before rendering
+Run the code guards (blockers — any failure stops progress):
 1. [grounding_and_collision_guard.py](./templates/grounding_and_collision_guard.py):
    - `PROPS_ON_ASPHALT == 0`
    - `OVERLAPS_WITH_BUILDINGS == 0`
-   - `OUT_OF_TARGET_SCOPE == 0` (nenhum objeto fora do Target Lock foi tocado)
+   - `OUT_OF_TARGET_SCOPE == 0` (no object outside the Target Lock was touched)
    - `WRONG_WAY_ORIENTATIONS == 0` (`dot >= 0.92`)
    - `GROUNDING_FLOAT <= 0.02 m`
-   - Desobstrução de faixas de pedestres e entradas de garagem (`driveway_clearance`).
+   - Clear crosswalks and garage entrances (`driveway_clearance`).
 2. [uv_and_geo_audit.py](./templates/uv_and_geo_audit.py):
-   - `MAX_UV_STRETCH <= 1.40` em todas as faces visíveis;
-   - Orçamento de triângulos por LOD e da cena inteira dentro do teto;
-   - Materiais dentro do teto global e zero Alpha Blending;
-   - Zero faces degeneradas (área ≈ 0), zero vértices soltos e verificação de frestas de base.
+   - `MAX_UV_STRETCH <= 1.40` on all visible faces;
+   - Triangle budget per LOD and for the whole scene within the cap;
+   - Materials within the global cap and zero Alpha Blending;
+   - Zero degenerate faces (area ≈ 0), zero loose vertices, and base-gap check.
 
-### Etapa 5 — Gate Visual obrigatório antes de exportar para a Unity
-Gere pranchas de contato baratas em tokens usando [contact_sheet_renderer.py](./templates/contact_sheet_renderer.py):
-- Múltiplos ângulos (frente da rua, 3/4 baixo, aérea) reunidos em 1 imagem etiquetada com o ID do bloco/lote e status da auditoria;
-- Inclua **proxies de escala** na prévia (humano `1,80 m` e veículo compacto `4,40 × 1,85 × 1,50 m`) para validar pé-direito, portas, calçadas e vagas no olho;
-- Só exporte FBX e importe na Unity após o usuário aprovar o Gate Visual.
+### Step 5 — Mandatory Visual Gate before exporting to Unity
+Generate token-cheap contact sheets using [contact_sheet_renderer.py](./templates/contact_sheet_renderer.py):
+- Multiple angles (street front, low 3/4, aerial) combined into 1 image labeled with the block/lot ID and audit status;
+- Include **scale proxies** in the preview (human `1.80 m` and compact vehicle `4.40 × 1.85 × 1.50 m`) to validate ceiling height, doors, sidewalks and parking spots by eye;
+- Only export FBX and import into Unity after the user approves the Visual Gate.
 
 ---
 
-## Regras de Arquitetura Mobile (Unity Android)
+## Mobile Architecture Rules (Unity Android)
 
-| Regra | Alvo / Limite | Por quê |
+| Rule | Target / Limit | Why |
 |---|---|---|
-| **Escala e eixos** | `1 BU = 1 m`, `+Z` cima, `-Y` frente | Alinhamento exato com `scale_spec` e exportação FBX para Unity (`(-bx, bz, -by)`) |
-| **Teto de materiais** | ≤ 20–25 materiais no mapa todo | Cada material extra multiplica draw calls em mobile |
-| **Atlas de texturas** | PNG `2048×2048` (POT), `bleed_px = 4`, `alpha = 255` | Mipmap limpo sem sangramento; zero folha de contato dentro de `textures/` |
-| **Zero Alpha Blending** | `0` materiais translúcidos/transparentes | Overdraw de alpha blending derruba GPUs mobile em tiles; use copas opacas multi-lóbulo e vitrines opacas |
-| **3 níveis de LOD** | `_LOD0` (100%), `_LOD1` (~45%), `_LOD2` (~15%) | Terrenos (`*_Terrain`) não têm LOD; interiores 3D rasos só no `_LOD0` (decalques em LOD1/2) |
-| **UV Stretch** | `MAX_UV_STRETCH <= 1.40` | Recorte proporcional (*cover*) em paredes lisas; painéis modulares em tijolo/pedra/telha |
-| **Vertex Color `"Col"`** | `BYTE_COLOR`, domínio `CORNER` | AO falso, umidade no rodapé e sombra sob beiral a custo quase zero de GPU |
-| **Malha estática limpa** | Aplicar Geometry Nodes/modificadores | Evita divergência no FBX e explosão de vértices na Unity |
-| **Colisores Unity** | `MeshCollider` no chão/terrenos + `BoxCollider` via JSON | **Nunca** usar `BoxCollider` AABB automático em terrenos ou prédios com recuo/marquise |
+| **Scale and axes** | `1 BU = 1 m`, `+Z` up, `-Y` forward | Exact alignment with `scale_spec` and FBX export to Unity (`(-bx, bz, -by)`) |
+| **Material cap** | ≤ 20–25 materials in the whole map | Each extra material multiplies draw calls on mobile |
+| **Texture atlas** | PNG `2048×2048` (POT), `bleed_px = 4`, `alpha = 255` | Clean mipmaps without bleeding; zero contact sheet inside `textures/` |
+| **Zero Alpha Blending** | `0` translucent/transparent materials | Alpha blending overdraw kills tile-based mobile GPUs; use opaque multi-lobe canopies and opaque shop windows |
+| **3 LOD levels** | `_LOD0` (100%), `_LOD1` (~45%), `_LOD2` (~15%) | Terrains (`*_Terrain`) have no LOD; shallow 3D interiors only in `_LOD0` (decals in LOD1/2) |
+| **UV Stretch** | `MAX_UV_STRETCH <= 1.40` | Proportional crop (*cover*) on smooth walls; modular panels on brick/stone/roof tiles |
+| **Vertex Color `"Col"`** | `BYTE_COLOR`, `CORNER` domain | Fake AO, damp at the baseboard and shade under eaves at almost zero GPU cost |
+| **Clean static mesh** | Apply Geometry Nodes/modifiers | Avoids FBX divergence and vertex explosion in Unity |
+| **Unity colliders** | `MeshCollider` on ground/terrain + `BoxCollider` via JSON | **Never** use automatic AABB `BoxCollider` on terrain or buildings with setbacks/awnings |
 
 ---
 
-## Orquestração com Subagentes no Antigravity
+## Orchestration with Subagents in Antigravity
 
-Em mapas grandes, evite poluir a janela de contexto de um único agente. Divida o trabalho entre papéis focados usando subagentes:
+On large maps, avoid polluting a single agent's context window. Split the work across focused roles using subagents:
 
-1. **Subagente de Auditoria Espacial**: executa `map_spatial_indexer.py`, lê `map_registry.json` + `debug_grid_map.png` e propõe o contrato `docs/<area>_zones.json`.
-2. **Subagente Construtor**: gera atlas/tiles e constrói a geometria modular (`mesh_builder_base.py`) estritamente dentro do polígono e do Target Lock.
-3. **Subagente de Gate Visual e Auditoria Independente**: roda `grounding_and_collision_guard.py`, `uv_and_geo_audit.py` e `contact_sheet_renderer.py` em modo somente leitura, comparando com o contrato.
-4. **Subagente de Integração Unity**: atualiza o script de montagem `build_map.py`, exporta FBX + texturas + JSON de colisores e sincroniza o importador C# ([unity_lod_importer_template.cs](./templates/unity_lod_importer_template.cs)).
+1. **Spatial Audit Subagent**: runs `map_spatial_indexer.py`, reads `map_registry.json` + `debug_grid_map.png` and proposes the `docs/<area>_zones.json` contract.
+2. **Builder Subagent**: generates atlas/tiles and builds the modular geometry (`mesh_builder_base.py`) strictly inside the polygon and Target Lock.
+3. **Visual Gate and Independent Audit Subagent**: runs `grounding_and_collision_guard.py`, `uv_and_geo_audit.py` and `contact_sheet_renderer.py` in read-only mode, comparing against the contract.
+4. **Unity Integration Subagent**: updates the `build_map.py` assembly script, exports FBX + textures + collider JSON and syncs the C# importer ([unity_lod_importer_template.cs](./templates/unity_lod_importer_template.cs)).
 
 ---
 
-## Referências Técnicas (leitura sob demanda)
+## Technical References (load on demand)
 
-Carregue apenas o guia necessário para a etapa atual:
+Load only the guide needed for the current step:
 
-1. [01_precisao_espacial_e_coordenadas.md](./references/01_precisao_espacial_e_coordenadas.md) — Indexação espacial, grade ortográfica, contrato de polígono/frente, raycast Z, Target Lock e conversão de eixos Blender ↔ Unity.
-2. [02_malha_deterministica_e_blender_armadilhas.md](./references/02_malha_deterministica_e_blender_armadilhas.md) — Por que banir `delaunay_2d_cdt` e booleanos frágeis, o bug real de realocação de `CustomData` no Blender 4.x e gestão segura de slots de material.
-3. [03_atlas_texturas_html_e_uv_stretch.md](./references/03_atlas_texturas_html_e_uv_stretch.md) — Pack base CC0 + tiles HTML5/CSS/SVG → PNG, atualização de slots com `OUTSIDE_DIFF = 0` e controle de `MAX_UV_STRETCH`.
-4. [04_auditoria_gate_visual_e_unity_mobile.md](./references/04_auditoria_gate_visual_e_unity_mobile.md) — Métricas numéricas, pranchas de contato com proxies, configuração Unity (`LODGroup`, `Static`, colisores, shader Vertex Color) e benchmark genérico via ADB.
-5. [05_quando_usar_ia_3d_mcp.md](./references/05_quando_usar_ia_3d_mcp.md) — Quando combinar IA 3D (MCP) vs Python puro, licenciamento de planos gratuitos e ferramentas open-source complementares (`Graphify`, `Geometry Script`).
+1. [01_precisao_espacial_e_coordenadas.md](./references/01_precisao_espacial_e_coordenadas.md) — Spatial indexing, orthographic grid, polygon/front contract, Z raycast, Target Lock and Blender ↔ Unity axis conversion.
+2. [02_malha_deterministica_e_blender_armadilhas.md](./references/02_malha_deterministica_e_blender_armadilhas.md) — Why to ban `delaunay_2d_cdt` and fragile booleans, the real `CustomData` reallocation bug in Blender 4.x, and safe material-slot management.
+3. [03_atlas_texturas_html_e_uv_stretch.md](./references/03_atlas_texturas_html_e_uv_stretch.md) — CC0 base pack + HTML5/CSS/SVG tiles → PNG, slot updates with `OUTSIDE_DIFF = 0` and `MAX_UV_STRETCH` control.
+4. [04_auditoria_gate_visual_e_unity_mobile.md](./references/04_auditoria_gate_visual_e_unity_mobile.md) — Numeric metrics, contact sheets with proxies, Unity setup (`LODGroup`, `Static`, colliders, Vertex Color shader) and generic ADB benchmark.
+5. [05_quando_usar_ia_3d_mcp.md](./references/05_quando_usar_ia_3d_mcp.md) — When to combine 3D AI (MCP) vs pure Python, free-plan licensing and complementary open-source tools (`Graphify`, `Geometry Script`).
 
-## Templates Prontos
+## Ready Templates
 
 - [map_spatial_indexer.py](./templates/map_spatial_indexer.py)
 - [grounding_and_collision_guard.py](./templates/grounding_and_collision_guard.py)

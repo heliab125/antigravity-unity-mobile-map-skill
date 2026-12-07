@@ -1,80 +1,82 @@
-# 04 — Auditoria, Gate Visual, Integração Unity Mobile e Benchmark ADB
+**Language:** [English](04_auditoria_gate_visual_e_unity_mobile.md) | [Português (BR)](04_auditoria_gate_visual_e_unity_mobile.pt-BR.md)
 
-Nenhum módulo 3D deve ir para a Unity sem passar por dois filtros consecutivos: **Auditoria Numérica (código)** e **Gate Visual (olho humano + proxies de escala)**. Depois de integrado, a validação final é medida na Unity e no aparelho Android real.
+# 04 — Audit, Visual Gate, Unity Mobile Integration and ADB Benchmark
+
+No 3D module should go to Unity without passing two consecutive filters: **Numeric Audit (code)** and **Visual Gate (human eye + scale proxies)**. Once integrated, the final validation is measured in Unity and on the real Android device.
 
 ---
 
-## 1. Checklist de Métricas Numéricas (Bloqueadores)
+## 1. Numeric Metrics Checklist (Blockers)
 
-Execute [grounding_and_collision_guard.py](../templates/grounding_and_collision_guard.py) e [uv_and_geo_audit.py](../templates/uv_and_geo_audit.py) em modo headless após cada build:
+Run [grounding_and_collision_guard.py](../templates/grounding_and_collision_guard.py) and [uv_and_geo_audit.py](../templates/uv_and_geo_audit.py) in headless mode after each build:
 
-| Métrica | Limite obrigatório |
+| Metric | Mandatory limit |
 |---|---|
 | `PROPS_ON_ASPHALT` | `0` |
 | `OVERLAPS_WITH_BUILDINGS` | `0` |
 | `OUT_OF_TARGET_SCOPE` (Target Lock) | `0` |
 | `WRONG_WAY_ORIENTATIONS` (`dot < 0.92`) | `0` |
-| `GROUNDING_FLOAT` | `<= 0.02 m` (muros/arrimos com saia enterrada `-0.03` a `-0.60 m`) |
+| `GROUNDING_FLOAT` | `<= 0.02 m` (walls/retaining walls with buried skirt `-0.03` to `-0.60 m`) |
 | `DRIVEWAY_INTRUSIONS` | `0` |
-| `MAX_UV_STRETCH` | `<= 1.40` (faces visíveis `>= 0.02 m²`) |
+| `MAX_UV_STRETCH` | `<= 1.40` (visible faces `>= 0.02 m²`) |
 | `COLLAPSED_UV_FACES` | `0` |
 | `ALPHA_BLENDING_MATERIALS` | `0` |
 | `NON_POT_TEXTURES` | `0` |
 | `ZERO_AREA_FACES` / `LOOSE_VERTS` | `0` / `0` |
-| **Proporção LOD1 / LOD2** | LOD1 `~45–50%` do LOD0; LOD2 `~15%` do LOD0 |
-| **Teto de triângulos (cena completa LOD0)** | Definido pelo projeto (ex.: `<= 350.000` tris para cidade inteira; `<= 100.000` tris por vista ao nível do chão) |
-| **Teto de materiais ativos** | Definido pelo projeto (ex.: `<= 25` materiais no mapa inteiro) |
+| **LOD1 / LOD2 ratio** | LOD1 `~45–50%` of LOD0; LOD2 `~15%` of LOD0 |
+| **Triangle cap (full LOD0 scene)** | Set by the project (e.g. `<= 350,000` tris for a whole city; `<= 100,000` tris per ground-level view) |
+| **Active material cap** | Set by the project (e.g. `<= 25` materials in the whole map) |
 
 ---
 
-## 2. Gate Visual Barato em Tokens (Pranchas de Contato + Proxies)
+## 2. Token-Cheap Visual Gate (Contact Sheets + Proxies)
 
-Enviar dezenas de capturas soltas consome tokens e dificulta a revisão. Em vez disso, use [contact_sheet_renderer.py](../templates/contact_sheet_renderer.py) para gerar **1 prancha de contato por bloco/área**:
+Sending dozens of loose screenshots burns tokens and makes review harder. Instead, use [contact_sheet_renderer.py](../templates/contact_sheet_renderer.py) to generate **1 contact sheet per block/area**:
 
-- **3 vistas padrão por alvo**:
-  1. `FRENTE (rua)`: nível do pedestre (`z ≈ 1.7 m`), conferindo fachada, portas, calçada e letreiros;
-  2. `3/4 BAIXO`: conferindo volumetria, quinas, beirais, telhados e encaixe no vizinho;
-  3. `AÉREA / CONTEXTO`: conferindo limites do lote, recuos, estacionamento e integração com a rua.
-- **Proxies de escala obrigatórios na prévia** (ocultados antes do FBX final):
-  - **Humano**: bloco/silhueta `0.77 × 0.41 × 1.80 m` posicionado na calçada/entrada;
-  - **Veículo compacto**: `1.85 × 4.40 × 1.50 m` posicionado na pista ou vaga de estacionamento.
-- **Faixa de cabeçalho na prancha**: exibe ID do lote/bloco, contagem de triângulos LOD0/1/2, `max_uv_stretch` e lista de alertas (verde se zerado, vermelho se houver anomalia).
-- **Lembrete de Vertex Color na prévia**: garanta que o material de prévia no Blender multiplique `"Col"` (com o mesmo peso configurado na Unity), senão o Gate Visual não reflete o sombreamento que aparecerá no aparelho.
+- **3 standard views per target**:
+  1. `FRONT (street)`: pedestrian level (`z ≈ 1.7 m`), checking facade, doors, sidewalk and signs;
+  2. `LOW 3/4`: checking volumetry, corners, eaves, roofs and fit with the neighbor;
+  3. `AERIAL / CONTEXT`: checking lot boundaries, setbacks, parking and integration with the street.
+- **Mandatory scale proxies in the preview** (hidden before the final FBX):
+  - **Human**: block/silhouette `0.77 × 0.41 × 1.80 m` placed on the sidewalk/entrance;
+  - **Compact vehicle**: `1.85 × 4.40 × 1.50 m` placed on the road or parking spot.
+- **Header strip on the sheet**: shows the lot/block ID, LOD0/1/2 triangle counts, `max_uv_stretch` and the alert list (green if zeroed, red if there is an anomaly).
+- **Vertex Color reminder in the preview**: make sure the Blender preview material multiplies `"Col"` (with the same weight configured in Unity), otherwise the Visual Gate does not reflect the shading that will appear on the device.
 
 ---
 
-## 3. Configuração Otimizada na Unity Mobile
+## 3. Optimized Unity Mobile Setup
 
-Use o template [unity_lod_importer_template.cs](../templates/unity_lod_importer_template.cs) como ponto de partida. Regras críticas descobertas em produção:
+Use the template [unity_lod_importer_template.cs](../templates/unity_lod_importer_template.cs) as a starting point. Critical rules discovered in production:
 
-### A) `LODGroup` de 3 níveis + Ajuste de Limiar em Chunks de Props
-- Objetos nomeados `BaseName_LOD0`, `BaseName_LOD1`, `BaseName_LOD2` são agrupados automaticamente em um `GameObject` pai `BaseName` com `LODGroup`.
-- Transições base recomendadas:
-  - `LOD0`: `0.18` (prédios) / `0.16` (props);
+### A) 3-level `LODGroup` + Threshold Tuning on Prop Chunks
+- Objects named `BaseName_LOD0`, `BaseName_LOD1`, `BaseName_LOD2` are automatically grouped into a parent `GameObject` `BaseName` with an `LODGroup`.
+- Recommended base transitions:
+  - `LOD0`: `0.18` (buildings) / `0.16` (props);
   - `LOD1`: `0.06` / `0.055`;
-  - `LOD2`: `0.015` / `0.012` (culling abaixo disso).
-- **Atenção para chunks grandes de props (~80–100 m):** o `LODGroup` mede o tamanho relativo na tela usando o *bounding box* do chunk inteiro! Com limiar `0.16`, um chunk de 90 m fica preso em `LOD0` até ~540 m de distância, desperdiçando dezenas de milhares de triângulos. **Multiplique os limiares dos chunks de props por `PropsLodScale = 3f..4f`** (limitado a `<= 0.95f`) para que `LOD0` troque para `LOD1` por volta de ~130 m.
+  - `LOD2`: `0.015` / `0.012` (culling below that).
+- **Watch out for large prop chunks (~80–100 m):** the `LODGroup` measures relative on-screen size using the *bounding box* of the whole chunk! With a `0.16` threshold, a 90 m chunk stays stuck in `LOD0` until ~540 m away, wasting tens of thousands of triangles. **Multiply the prop chunk thresholds by `PropsLodScale = 3f..4f`** (capped at `<= 0.95f`) so `LOD0` switches to `LOD1` at around ~130 m.
 
-### B) Static Flags e Batching
-Marque todas as geometrias estáticas do mapa com:
+### B) Static Flags and Batching
+Mark all static map geometry with:
 ```csharp
 StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.OccluderStatic
 ```
-Isso habilita *Static Batching* (reduzindo draw calls entre objetos com o mesmo atlas) e prepara a cena caso decida assar *Occlusion Culling*.
+This enables *Static Batching* (reducing draw calls between objects sharing the same atlas) and prepares the scene in case you decide to bake *Occlusion Culling* later.
 
-### C) Colisores Leves — O Erro Fatal do `BoxCollider` AABB Automático
-> **NUNCA** adicione `AddComponent<BoxCollider>()` automático sobre terrenos ou prédios com recuo, marquise ou estacionamento!
+### C) Lightweight Colliders — The Fatal Mistake of the Automatic AABB `BoxCollider`
+> **NEVER** add an automatic `AddComponent<BoxCollider>()` over terrain or buildings with setbacks, awnings or front parking!
 
-Um `BoxCollider` AABB envolve a altura máxima inteira do objeto:
-- Em terrenos inclinados ou com degraus, cria **pisos fantasma** (veículos flutuando 20–30 cm acima do chão);
-- Em prédios em L ou com estacionamento frontal, cria **paredes invisíveis** fechando o acesso até a porta.
+An AABB `BoxCollider` wraps the object's entire maximum height:
+- On sloped or stepped terrain, it creates **phantom floors** (vehicles floating 20–30 cm above the ground);
+- On L-shaped buildings or ones with front parking, it creates **invisible walls** closing access to the door.
 
-**Solução correta:**
-1. **`MeshCollider` estático** nos chunks de chão (`Ground_*`), terrenos de lote (`*_Terrain`) e fachadas estruturais complexas, sempre ativando `PlayerSettings.bakeCollisionMeshes = true` no build (permite que malhas não-*Read/Write* do FBX colidam sem duplicar RAM);
-2. **`BoxCollider`s orientados lidos de JSON** (gerados pelo Blender no momento da construção) para postes, troncos, mobiliário, cercas, muros retos e planos de vitrines (`glazing_colliders.json`).
+**Correct solution:**
+1. **Static `MeshCollider`** on ground chunks (`Ground_*`), lot terrain (`*_Terrain`) and complex structural facades, always enabling `PlayerSettings.bakeCollisionMeshes = true` in the build (lets non-*Read/Write* FBX meshes collide without duplicating RAM);
+2. **JSON-driven oriented `BoxCollider`s** (generated by Blender at build time) for lampposts, trunks, street furniture, fences, straight walls and shop window planes (`glazing_colliders.json`).
 
-### D) Shader Mobile com Vertex Color `"Col"` (Custo Quase Zero)
-O shader padrão `Mobile/Diffuse` da Unity ignora cores de vértice. Crie um shader mínimo compatível com GLES2/GLES3:
+### D) Mobile Shader with Vertex Color `"Col"` (Almost Zero Cost)
+Unity's default `Mobile/Diffuse` shader ignores vertex colors. Create a minimal GLES2/GLES3-compatible shader:
 
 ```hlsl
 Shader "Custom/MobileDiffuseVC"
@@ -82,7 +84,7 @@ Shader "Custom/MobileDiffuseVC"
     Properties
     {
         _MainTex ("Base (RGB)", 2D) = "white" {}
-        _ColStrength ("Intensidade Vertex Color", Range(0, 1)) = 0.6
+        _ColStrength ("Vertex Color Strength", Range(0, 1)) = 0.6
     }
     SubShader
     {
@@ -106,44 +108,44 @@ Shader "Custom/MobileDiffuseVC"
 }
 ```
 
-### E) Ajustes de Runtime para Android de Entrada (45–60 FPS)
-1. **Taxa de quadros**: o Android trava em 30 FPS por padrão na Unity! Defina no boot:
+### E) Runtime Tweaks for Entry-Level Android (45–60 FPS)
+1. **Frame rate**: Android locks to 30 FPS by default in Unity! Set at boot:
    ```csharp
    QualitySettings.vSyncCount = 0;
    Application.targetFrameRate = 60;
    ```
-2. **Sombras em tempo real e escala de resolução**: em GPUs móveis baseadas em tiles (*PowerVR / Mali* de entrada), sombras em tempo real a longa distância são o maior gargalo (5–9 ms/quadro). Reduzir `QualitySettings.shadowDistance` para **`12 m`** e aplicar escala de renderização **`0.75`** no Android costuma recuperar +10 a +20 FPS com impacto visual mínimo.
-3. **Física de veículos**: desative deformação de malha vértice-a-vértice (*mesh deformation*) em tempo real em celulares de entrada, pois trava o frame por 1–2 segundos a cada colisão.
+2. **Real-time shadows and resolution scale**: on tile-based mobile GPUs (*entry-level PowerVR / Mali*), long-distance real-time shadows are the biggest bottleneck (5–9 ms/frame). Reducing `QualitySettings.shadowDistance` to **`12 m`** and applying a render scale of **`0.75`** on Android usually recovers +10 to +20 FPS with minimal visual impact.
+3. **Vehicle physics**: disable real-time vertex-to-vertex *mesh deformation* on entry-level phones, since it freezes the frame for 1–2 seconds on every collision.
 
 ---
 
-## 4. Benchmark Genérico no Aparelho via ADB
+## 4. Generic Benchmark on the Device via ADB
 
-Sempre valide em um dispositivo físico real (emulador não representa banda de GPU mobile).
+Always validate on a real physical device (an emulator does not represent mobile GPU bandwidth).
 
 ```bash
-# 1. Conferir dispositivo conectado (substitua <PACKAGE_NAME> pelo seu pacote)
+# 1. Check the connected device (replace <PACKAGE_NAME> with your package)
 adb devices
 
-# 2. Instalar APK de teste sobrescrevendo versão anterior
+# 2. Install the test APK, overwriting the previous version
 adb install -r build/MyMobileMap.apk
 
-# 3. Iniciar app e acompanhar logs do seu script de benchmark
+# 3. Start the app and follow your benchmark script's logs
 adb logcat -c
 adb shell am start -n <PACKAGE_NAME>/com.unity3d.player.UnityPlayerActivity
 adb logcat -s Unity
 
-# 4. Medir uso de memória (PSS / Native / Graphics)
+# 4. Measure memory usage (PSS / Native / Graphics)
 adb shell dumpsys meminfo <PACKAGE_NAME>
 
-# 5. Medir estatísticas de quadros (frametime / jank)
+# 5. Measure frame statistics (frametime / jank)
 adb shell dumpsys gfxinfo <PACKAGE_NAME> framestats
 
-# 6. Conferir temperatura da bateria antes da medição (valor em décimos de °C, ex.: 360 = 36,0 °C)
+# 6. Check battery temperature before measuring (value in tenths of °C, e.g. 360 = 36.0 °C)
 adb shell dumpsys battery | grep temperature
 ```
 
-### Cuidados críticos de medição (evite falso diagnóstico)
-- **Temperatura (thermal throttling)**: meça sempre com o aparelho abaixo de **39 °C** e bateria acima de **20%**. Um aparelho a 43 °C pode derrubar 10–15 FPS sem nenhuma mudança no mapa.
-- **Nunca rode `adb exec-out screencap` durante a janela de cálculo de FPS**: capturar a tela bloqueia o compositor do Android e derruba a média artificialmente. Capture screenshots em uma passada separada.
-- **Estabilidade do cabo USB**: se o cabo oscilar e abrir o popup MTP do sistema sobre o app, descarte a rodada.
+### Critical measurement cautions (avoid false diagnosis)
+- **Temperature (thermal throttling)**: always measure with the device below **39 °C** and battery above **20%**. A device at 43 °C can drop 10–15 FPS with no change to the map.
+- **Never run `adb exec-out screencap` during the FPS measurement window**: capturing the screen blocks the Android compositor and drags the average down artificially. Capture screenshots in a separate pass.
+- **USB cable stability**: if the cable wobbles and opens the system MTP popup over the app, discard that run.
