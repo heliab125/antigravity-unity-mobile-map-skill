@@ -4,6 +4,31 @@
 
 Open-source skill for **Google Antigravity** for the deterministic creation and editing of lightweight urban and natural **3D maps** in headless **Blender 4.x**, with export ready for **Unity Mobile (entry-level Android, stable 45–60 FPS)**.
 
+## Showcase — a real map built with this skill
+
+**Mapa RJ Mobile** — a Rio de Janeiro–style city map for the game **Street Car Rj** (GameSoft BR), built with this skill in headless Blender and exported to Unity Mobile.
+
+- **349,381 triangles** (hard cap: 350,000), 24 materials, 101 Unity assets, 2,145 BoxColliders
+- **59.7 FPS average on a Samsung Galaxy A10s** (entry-level, PowerVR GE8320, OpenGL ES 3) across 100 tested views — 0 views below 55 FPS, max 113.3 MB Unity memory
+- Areas built with the skill: police station (*Delegacia*), gas station complex, city hall construction site, Paróquia São José church, dirt soccer field, squares with a fountain, hillside favela, Shopping Guanabara
+
+![Main avenue with gas station complex and police station, mountains behind](docs/showcase/rio-avenue.jpg)
+*Main avenue: gas station complex and police station (Delegacia), with the mountains behind.*
+
+![Hillside favela with colorful houses](docs/showcase/favela-hillside.jpg)
+*Hillside favela with colorful houses and worn textures.*
+
+![Before and after of the fake glass storefront in the mall](docs/showcase/shopping-glass-before-after.jpg)
+*Before/after: fake glass storefront in the mall — opaque, zero Alpha Blending.*
+
+![Gameplay running at 59.6 FPS on a Galaxy A10s](docs/showcase/galaxy-a10s-performance.jpg)
+*Running smooth on a Galaxy A10s: 59.6 FPS average.*
+
+![Shopping Guanabara mall exterior](docs/showcase/shopping-guanabara.jpg)
+*Shopping Guanabara mall exterior.*
+
+---
+
 ---
 
 ## The problem this Skill solves
@@ -38,6 +63,13 @@ Beyond spatial precision, the Skill consolidates production rules validated on e
 .
 ├── README.md
 ├── README.pt-BR.md
+├── docs/
+│   └── showcase/                                    # Real map built with this skill (Mapa RJ Mobile)
+│       ├── rio-avenue.jpg
+│       ├── favela-hillside.jpg
+│       ├── shopping-glass-before-after.jpg
+│       ├── galaxy-a10s-performance.jpg
+│       └── shopping-guanabara.jpg
 ├── LICENSE
 ├── .gitignore
 └── skills/

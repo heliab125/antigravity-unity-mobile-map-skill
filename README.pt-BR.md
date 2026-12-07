@@ -4,6 +4,31 @@
 
 Skill open-source para o **Google Antigravity** voltada à criação e edição determinística de **mapas 3D urbanos e naturais leves** no **Blender 4.x (headless)** com exportação pronta para **Unity Mobile (Android de entrada, 45–60 FPS estáveis)**.
 
+## Exemplos — um mapa real construído com esta skill
+
+**Mapa RJ Mobile** — um mapa de cidade no estilo Rio de Janeiro para o jogo **Street Car Rj** (GameSoft BR), construído com esta skill no Blender headless e exportado para Unity Mobile.
+
+- **349.381 triângulos** (teto rígido: 350.000), 24 materiais, 101 assets na Unity, 2.145 BoxColliders
+- **Média de 59,7 FPS num Samsung Galaxy A10s** (de entrada, PowerVR GE8320, OpenGL ES 3) em 100 vistas testadas — 0 vistas abaixo de 55 FPS, máximo de 113,3 MB de memória na Unity
+- Áreas construídas com a skill: delegacia, complexo de posto de gasolina, obra da prefeitura, igreja Paróquia São José, campo de várzea, praças com chafariz, favela na encosta, Shopping Guanabara
+
+![Avenida principal com posto de gasolina e delegacia, montanhas ao fundo](docs/showcase/rio-avenue.jpg)
+*Avenida principal: complexo de posto e delegacia, com as montanhas ao fundo.*
+
+![Favela na encosta com casas coloridas](docs/showcase/favela-hillside.jpg)
+*Favela na encosta com casas coloridas e texturas desgastadas.*
+
+![Antes e depois do vidro falso na vitrine do shopping](docs/showcase/shopping-glass-before-after.jpg)
+*Antes/depois: vidro falso na vitrine do shopping — opaco, zero Alpha Blending.*
+
+![Rodando a 59,6 FPS num Galaxy A10s](docs/showcase/galaxy-a10s-performance.jpg)
+*Rodando liso num Galaxy A10s: média de 59,6 FPS.*
+
+![Fachada do Shopping Guanabara](docs/showcase/shopping-guanabara.jpg)
+*Fachada do Shopping Guanabara.*
+
+---
+
 ---
 
 ## O problema que esta Skill resolve
@@ -38,6 +63,13 @@ Além da precisão espacial, a Skill consolida regras de produção validadas em
 .
 ├── README.md
 ├── README.pt-BR.md
+├── docs/
+│   └── showcase/                                    # Mapa real construído com esta skill (Mapa RJ Mobile)
+│       ├── rio-avenue.jpg
+│       ├── favela-hillside.jpg
+│       ├── shopping-glass-before-after.jpg
+│       ├── galaxy-a10s-performance.jpg
+│       └── shopping-guanabara.jpg
 ├── LICENSE
 ├── .gitignore
 └── skills/
