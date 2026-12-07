@@ -10,11 +10,31 @@ description: >-
   raycast vertical Z, orientação por produto escalar dot >= 0.92, Target Lock e
   guarda de colisão) além de arquitetura mobile determinística (atlas opacos
   2048x2048, 3 LODs, MAX_UV_STRETCH <= 1.40, Vertex Color Col e Gate Visual).
+  Exige que o usuário forneça texturas prontas antes de construir — nunca
+  inventar texturas genéricas.
 ---
 
 # Unity Mobile 3D Map Builder (Blender Python `bpy` → Unity)
 
 Esta skill elimina a **cegueira espacial** em pipelines 3D com IA e garante mapas determinísticos, auditáveis e capazes de rodar a **45–60 FPS em dispositivos Android de entrada**.
+
+## Entrada obrigatória — Traga suas próprias texturas
+
+> **PARE se não houver texturas.** Nunca comece a construir com texturas genéricas.
+
+O Antigravity não pode fotografar sua rua, suas fachadas ou seus telhados. Se você não fornecer texturas prontas, ele vai preencher o atlas com placeholders genéricos — cores chapadas, ruído procedural, fachadas que não parecem com nada — e o mapa vai parecer falso. Corrigir isso depois significa reconstruir o atlas e refazer os UVs, então acerte as texturas **antes** da Etapa 1.
+
+**Antes de começar, o usuário precisa fornecer:**
+- Fotos/texturas de fachada dos prédios (lojas, casas, igreja, delegacia etc.);
+- Texturas de piso: asfalto, calçada, terra, grama, paralelepípedo;
+- Texturas de telhado, parede, porta, janela e letreiros;
+- Fotos de referência do lugar real em que o mapa se baseia.
+
+Formato preferido: PNG ou JPG, quadrado em potência de dois (`1024×1024` ou `2048×2048`), sem costura (tileable) quando possível, sRGB. Um pack CC0 (ex.: AmbientCG, Poly Haven) vale como "texturas prontas" — mas só se o usuário tiver escolhido os tiles específicos.
+
+**Regra rígida:** se uma superfície não tiver textura fornecida, **peça ao usuário e aguarde** — não substitua por cor genérica, padrão procedural ou placeholder. O Gate Visual deve ser reprovado se qualquer superfície visível usar textura genérica.
+
+---
 
 ## Regra #0 — Nunca Chute Coordenadas
 
@@ -53,6 +73,7 @@ Saídas obrigatórias:
   - Objetos soltos (props, postes, bancos): `GROUNDING_FLOAT <= 0.02 m`.
   - Muros, arrimos, patamares e fundações em encostas: **saia enterrada de `-0.03 m` a `-0.60 m`** (ou `-1.0 m` em patamares de morro) abaixo do terreno para zero fresta.
 - **Orientação matemática de fachadas e props**: use `align_rotation_to_road()` verificando `dot(world_front_or_arm, v_to_road) >= 0.92`. Isso garante zero poste iluminando casa e zero fachada de costas para a rua.
+- **Somente as texturas fornecidas**: construa cada superfície a partir das texturas fornecidas pelo usuário (ver Entrada obrigatória acima). Nunca invente uma textura genérica para uma superfície sem textura — peça ao usuário.
 - **Malha determinística e segura para Blender 4.x**: use [mesh_builder_base.py](./templates/mesh_builder_base.py) (UV isométrica, Vertex Color `"Col"`, criação de todas as camadas de loop antes de `foreach_set` e atribuição de materiais sempre pelo **nome**).
 - **Modularidade por arquivo**: crie 1 `.blend` por área/bloco (`blend/<area>_module.blend`) + script de montagem central (`build_map.py`) que anexa módulos e recorta geometria antiga em memória sem corromper `.blend` compartilhados.
 
@@ -112,7 +133,7 @@ Carregue apenas o guia necessário para a etapa atual:
 
 1. [01_precisao_espacial_e_coordenadas.pt-BR.md](./references/01_precisao_espacial_e_coordenadas.pt-BR.md) — Indexação espacial, grade ortográfica, contrato de polígono/frente, raycast Z, Target Lock e conversão de eixos Blender ↔ Unity.
 2. [02_malha_deterministica_e_blender_armadilhas.pt-BR.md](./references/02_malha_deterministica_e_blender_armadilhas.pt-BR.md) — Por que banir `delaunay_2d_cdt` e booleanos frágeis, o bug real de realocação de `CustomData` no Blender 4.x e gestão segura de slots de material.
-3. [03_atlas_texturas_html_e_uv_stretch.pt-BR.md](./references/03_atlas_texturas_html_e_uv_stretch.pt-BR.md) — Pack base CC0 + tiles HTML5/CSS/SVG → PNG, atualização de slots com `OUTSIDE_DIFF = 0` e controle de `MAX_UV_STRETCH`.
+3. [03_atlas_texturas_html_e_uv_stretch.pt-BR.md](./references/03_atlas_texturas_html_e_uv_stretch.pt-BR.md) — Pack base CC0 + tiles HTML5/CSS/SVG → PNG, atualização de slots com `OUTSIDE_DIFF = 0` e controle de `MAX_UV_STRETCH`. As texturas devem vir do usuário — nunca placeholders genéricos.
 4. [04_auditoria_gate_visual_e_unity_mobile.pt-BR.md](./references/04_auditoria_gate_visual_e_unity_mobile.pt-BR.md) — Métricas numéricas, pranchas de contato com proxies, configuração Unity (`LODGroup`, `Static`, colisores, shader Vertex Color) e benchmark genérico via ADB.
 5. [05_quando_usar_ia_3d_mcp.pt-BR.md](./references/05_quando_usar_ia_3d_mcp.pt-BR.md) — Quando combinar IA 3D (MCP) vs Python puro, licenciamento de planos gratuitos e ferramentas open-source complementares (`Graphify`, `Geometry Script`).
 

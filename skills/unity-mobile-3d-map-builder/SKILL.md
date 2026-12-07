@@ -10,11 +10,31 @@ description: >-
   vertical Z raycast, dot-product orientation dot >= 0.92, Target Lock and
   collision guard) plus deterministic mobile architecture (opaque
   2048x2048 atlases, 3 LODs, MAX_UV_STRETCH <= 1.40, Vertex Color Col and Visual Gate).
+  Requires the user to provide ready-made textures before building — never
+  invent generic textures.
 ---
 
 # Unity Mobile 3D Map Builder (Blender Python `bpy` → Unity)
 
 This skill eliminates **spatial blindness** in AI-driven 3D pipelines and guarantees deterministic, auditable maps that run at **45–60 FPS on entry-level Android devices**.
+
+## Required input — Bring your own textures
+
+> **STOP if there are no textures.** Never start building with generic textures.
+
+Antigravity cannot photograph your street, your shop fronts or your roofs. If you do not provide ready-made textures, it will fill the atlas with generic placeholders — flat colors, procedural noise, wrong-looking facades — and the map will look fake. Fixing that later means rebuilding the atlas and re-doing the UVs, so get the textures right **before** Step 1.
+
+**Before starting, the user must provide:**
+- Facade photos/textures for the buildings (shops, houses, church, police station, etc.);
+- Ground textures: asphalt, sidewalk, dirt, grass, cobblestone;
+- Roof, wall, door, window and signage textures;
+- Any reference photos of the real place the map is based on.
+
+Preferred format: PNG or JPG, square power-of-two (`1024×1024` or `2048×2048`), seamless/tileable when possible, sRGB. A CC0 pack (e.g. AmbientCG, Poly Haven) counts as "ready textures" — but only if the user picked the specific tiles.
+
+**Hard rule:** if a surface has no provided texture, **ask the user for it and wait** — do not substitute a generic color, a procedural pattern or a placeholder. The Visual Gate must be rejected if any visible surface uses a generic texture.
+
+---
 
 ## Rule #0 — Never Guess Coordinates
 
@@ -53,6 +73,7 @@ Mandatory outputs:
   - Loose objects (props, lampposts, benches): `GROUNDING_FLOAT <= 0.02 m`.
   - Walls, retaining walls, landings and foundations on slopes: **buried skirt from `-0.03 m` to `-0.60 m`** (or `-1.0 m` on hillside landings) below the terrain for zero gap.
 - **Mathematical orientation of facades and props**: use `align_rotation_to_road()` checking `dot(world_front_or_arm, v_to_road) >= 0.92`. This guarantees zero lampposts lighting a house and zero facades facing away from the street.
+- **Only the provided textures**: build every surface from the user-provided textures (see Required input above). Never invent a generic texture for a missing surface — ask the user instead.
 - **Deterministic, Blender 4.x-safe mesh**: use [mesh_builder_base.py](./templates/mesh_builder_base.py) (isometric UV, Vertex Color `"Col"`, creating all loop layers before `foreach_set`, and assigning materials always by **name**).
 - **Modularity per file**: create 1 `.blend` per area/block (`blend/<area>_module.blend`) + a central assembly script (`build_map.py`) that appends modules and cuts old geometry in memory without corrupting shared `.blend` files.
 
@@ -112,7 +133,7 @@ Load only the guide needed for the current step:
 
 1. [01_precisao_espacial_e_coordenadas.md](./references/01_precisao_espacial_e_coordenadas.md) — Spatial indexing, orthographic grid, polygon/front contract, Z raycast, Target Lock and Blender ↔ Unity axis conversion.
 2. [02_malha_deterministica_e_blender_armadilhas.md](./references/02_malha_deterministica_e_blender_armadilhas.md) — Why to ban `delaunay_2d_cdt` and fragile booleans, the real `CustomData` reallocation bug in Blender 4.x, and safe material-slot management.
-3. [03_atlas_texturas_html_e_uv_stretch.md](./references/03_atlas_texturas_html_e_uv_stretch.md) — CC0 base pack + HTML5/CSS/SVG tiles → PNG, slot updates with `OUTSIDE_DIFF = 0` and `MAX_UV_STRETCH` control.
+3. [03_atlas_texturas_html_e_uv_stretch.md](./references/03_atlas_texturas_html_e_uv_stretch.md) — CC0 base pack + HTML5/CSS/SVG tiles → PNG, slot updates with `OUTSIDE_DIFF = 0` and `MAX_UV_STRETCH` control. Textures must come from the user — never generic placeholders.
 4. [04_auditoria_gate_visual_e_unity_mobile.md](./references/04_auditoria_gate_visual_e_unity_mobile.md) — Numeric metrics, contact sheets with proxies, Unity setup (`LODGroup`, `Static`, colliders, Vertex Color shader) and generic ADB benchmark.
 5. [05_quando_usar_ia_3d_mcp.md](./references/05_quando_usar_ia_3d_mcp.md) — When to combine 3D AI (MCP) vs pure Python, free-plan licensing and complementary open-source tools (`Graphify`, `Geometry Script`).
 
